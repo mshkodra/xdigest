@@ -1,0 +1,20 @@
+# Design docs: local only
+docs/
+
+# Runtime state and secrets
+data/
+.env
+.claude/settings.local.json
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+.DS_Store
