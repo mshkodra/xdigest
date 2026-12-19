@@ -1,0 +1,10 @@
+[
+  {"user_id": "101", "handle": "ada_ml", "display_name": "Ada (ML research)", "tier": "core"},
+  {"user_id": "102", "handle": "kernel_kat", "display_name": "Kat (systems)", "tier": "core"},
+  {"user_id": "103", "handle": "gradient_gus", "display_name": "Gus (training)", "tier": "core"},
+  {"user_id": "104", "handle": "lab_ledger", "display_name": "Lab Ledger (AI industry)", "tier": "core"},
+  {"user_id": "105", "handle": "infra_ivy", "display_name": "Ivy (infra)", "tier": "core"},
+  {"user_id": "106", "handle": "eval_eli", "display_name": "Eli (evals)", "tier": "probation"},
+  {"user_id": "107", "handle": "tokens_tom", "display_name": "Tom (high volume)", "tier": "grok"},
+  {"user_id": "108", "handle": "bench_bo", "display_name": "Bo (benched)", "tier": "bench"}
+]

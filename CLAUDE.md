@@ -31,6 +31,7 @@ Twice-daily digest of AI, software engineering and ML news from a curated list o
 | `prompts/` | Scorer, writer and discovery-sweep prompts |
 | `tests/` | pytest suite and `tests/fixtures/` |
 | `.github/workflows/` | `run.yml`, `inbox.yml`, `ci.yml` |
+| `scripts/` | `state.sh`: encrypted `state` branch for the DB |
 | `docs/` | Design docs, local only (gitignored) |
 
 Directories with their own CLAUDE.md have scoped rules — read that file before working inside them.
@@ -44,6 +45,9 @@ Source files are capped at 300 lines. This is enforced by a PreToolUse hook (`.c
 - One milestone per session; stop at its acceptance check and rewrite the top of `docs/STATUS.md`.
 - Never: call a real service from a test, scrape or write to X, open a Discord Gateway connection, hard-code model names/prices/caps/thresholds (they live in `config.yaml`).
 - Every billable call writes a `spend_ledger` row before the run continues.
+- The repo is public, so the `state` branch holds the DB encrypted with `XDIGEST_STATE_KEY` (deviation from section 4.1, which assumed a private repo).
+- Real clients are stubs raising `NotImplementedError` naming their milestone; the runner turns that into a cause-and-fix failure. `xdigest run --dry-run` uses fakes, an in-memory DB and the fixture clock in `tests/fixtures/meta.json`.
+- `tests/fixtures/golden_dry_run.txt` is the golden digest. Regenerate it with `xdigest run --dry-run > tests/fixtures/golden_dry_run.txt` only when a change to the output is intended.
 - Blocked or unsure: one question under "Needs you" in `docs/STATUS.md` with a default; take the cheaper, conservative option and keep going.
 
 ## Adding a new module

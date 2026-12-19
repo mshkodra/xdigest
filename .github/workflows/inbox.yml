@@ -1,0 +1,42 @@
+name: inbox
+
+# Hourly: apply Discord reactions and commands. A skipped run loses nothing.
+# Schedule is off until `xdigest inbox` is built in M3; uncomment then.
+on:
+  # schedule:
+  #   - cron: "30 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: xdigest-state
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  inbox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      XDIGEST_STATE_KEY: ${{ secrets.XDIGEST_STATE_KEY }}
+      X_BEARER_TOKEN: ${{ secrets.X_BEARER_TOKEN }}
+      DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+      DISCORD_CHANNEL_ID: ${{ secrets.DISCORD_CHANNEL_ID }}
+      DISCORD_OWNER_ID: ${{ secrets.DISCORD_OWNER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - name: Restore state
+        run: scripts/state.sh pull
+      - name: Inbox
+        run: xdigest inbox
+      - name: Save state
+        if: always()
+        run: scripts/state.sh push
+      - name: Report failure
+        if: failure()
+        run: xdigest report-failure

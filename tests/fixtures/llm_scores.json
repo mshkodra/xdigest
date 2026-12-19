@@ -1,0 +1,13 @@
+{
+  "9002": {"relevance": 9, "category": "research", "story_key": "arxiv:2612.04512", "primary_url": "https://arxiv.org/abs/2612.04512", "reason": "new efficient-attention result with numbers"},
+  "9003": {"relevance": 8, "category": "research", "story_key": "arxiv:2612.04512", "primary_url": "https://arxiv.org/abs/2612.04512", "reason": "same paper"},
+  "9004": {"relevance": 8, "category": "research", "story_key": "arxiv:2612.04512", "primary_url": "https://arxiv.org/abs/2612.04512", "reason": "same paper, eval caveat"},
+  "9005": {"relevance": 8, "category": "release", "story_key": "url:northwind.example/blog/atlas-2", "primary_url": "https://northwind.example/blog/atlas-2", "reason": "model release with pricing"},
+  "9006": {"relevance": 7, "category": "tooling", "story_key": "github:example-org/fastq", "primary_url": "https://github.com/example-org/fastq", "reason": "tool release with benchmark"},
+  "9007": {"relevance": 6, "category": "tooling", "story_key": "github:example-org/fastq", "primary_url": "https://github.com/example-org/fastq", "reason": "same repo"},
+  "9008": {"relevance": 6, "category": "engineering", "story_key": "url:status.linkwave.example/postmortems/2026-12-16", "primary_url": "https://status.linkwave.example/postmortems/2026-12-16", "reason": "postmortem with cause and fix"},
+  "9009": {"relevance": 5, "category": "engineering", "story_key": "url:blog.example.dev/async-fn-in-traits-gaps", "primary_url": "https://blog.example.dev/async-fn-in-traits-gaps", "reason": "minor language note"},
+  "9010": {"relevance": 4, "category": "research", "story_key": "url:openeval.example/leaderboard", "primary_url": "https://openeval.example/leaderboard", "reason": "minor eval update"},
+  "9011": {"relevance": 1, "category": "noise", "story_key": "topic:hiring-research-engineer", "reason": "hiring post"},
+  "9012": {"relevance": 2, "category": "opinion", "story_key": "topic:benchmarks-are-vibes", "reason": "opinion without substance"}
+}

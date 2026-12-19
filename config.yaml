@@ -1,0 +1,51 @@
+schedule:
+  timezone: America/Los_Angeles
+  runs: ["07:00", "17:00"]
+  review_day: sunday
+digest:
+  important_min_relevance: 8
+  medium_min_relevance: 6
+  low_min_relevance: 4
+  low_max: 15                  # Important and Medium are never capped
+  important_max_sentences: 4
+  medium_max_sentences: 2
+discord:
+  silent_items: true
+  feedback_window_days: 7
+storage:
+  prune_post_text_after_days: 90
+fetch:
+  core_cap: 10
+  probation_cap: 5
+  run_post_cap: 300
+  first_fetch_lookback_hours: 24
+score:
+  batch_size: 40
+  fewshot_each: 15
+rank:
+  author_bonus: 1.5
+  repeat_window_days: 14
+  breaking_authors: 4
+threads:
+  max_threads: 5
+  max_posts_per_thread: 15
+list:
+  max_active: 80
+  probation_days: 14
+  bench_cooldown_days: 90
+  candidate_min_referrers: 3
+  bench_min_posts: 30
+  grok_move_cost_per_useful: 2.00
+  review_max_adds: 3
+  review_max_drops: 3
+budget_usd: {x: 35, xai: 5, llm: 6}
+prices:
+  x_post_read: 0.005
+  x_user_read: 0.010
+  x_owned_read: 0.001
+  xai_x_search_call: 0.005
+  llm: {}        # per-model input and output prices, set by the owner
+models:
+  scorer: ${SCORER_MODEL}
+  writer: ${WRITER_MODEL}
+  sweep: ${XAI_MODEL}

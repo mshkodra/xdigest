@@ -1,0 +1,84 @@
+"""Choose fakes or real clients. Real clients are built only when first used, so a missing
+secret fails the step that needs it, with the secret's name and how to set it."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from xdigest.config import require_env
+from xdigest.llm.base import LLMClient
+from xdigest.llm.fake import FakeLLM
+from xdigest.notify.base import Notifier
+from xdigest.notify.fake import PrintNotifier
+from xdigest.sources.base import PostSource, SweepSource
+from xdigest.sources.fake import FakePostSource, FakeSweepSource
+
+
+@dataclass
+class Services:
+    source: PostSource
+    sweep: SweepSource
+    llm: LLMClient
+    notifier: Notifier
+
+
+class _Lazy:
+    """Builds the real client on first attribute access."""
+
+    def __init__(self, build):
+        self._build = build
+        self._client = None
+
+    def __getattr__(self, name: str) -> Any:
+        if self._client is None:
+            self._client = self._build()
+        return getattr(self._client, name)
+
+
+def fakes(directory: Path | None = None, notifier: Notifier | None = None) -> Services:
+    return Services(
+        source=FakePostSource(directory),
+        sweep=FakeSweepSource(directory),
+        llm=FakeLLM(directory),
+        notifier=notifier or PrintNotifier(),
+    )
+
+
+def real(*, deliver: bool) -> Services:
+    def x_api():
+        from xdigest.sources.x_api import XApiSource
+
+        return XApiSource(require_env("X_BEARER_TOKEN"))
+
+    def xai():
+        from xdigest.sources.grok import XaiSweepSource
+
+        return XaiSweepSource(require_env("XAI_API_KEY"), os.environ.get("XAI_MODEL", ""))
+
+    def llm():
+        from xdigest.llm.providers import ProviderLLMClient
+
+        return ProviderLLMClient(require_env("LLM_API_KEY"))
+
+    def discord():
+        from xdigest.notify.discord import DiscordRestNotifier
+
+        return DiscordRestNotifier(
+            require_env("DISCORD_BOT_TOKEN"),
+            require_env("DISCORD_CHANNEL_ID"),
+            require_env("DISCORD_OWNER_ID"),
+        )
+
+    return Services(
+        source=_Lazy(x_api),
+        sweep=_Lazy(xai),
+        llm=_Lazy(llm),
+        notifier=_Lazy(discord) if deliver else PrintNotifier(),
+    )
+
+
+def real_notifier() -> Notifier:
+    return real(deliver=True).notifier

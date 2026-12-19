@@ -2,14 +2,33 @@
 """PreToolUse hook: blocks Write/Edit calls that push a source file over the
 configured line limit. Exit 0 = allow, exit 2 = block (stderr is fed back
 to the agent as the reason)."""
+
 import json
 import os
 import sys
 
 CODE_EXTENSIONS = {
-    ".py", ".js", ".jsx", ".ts", ".tsx", ".go", ".rs", ".java", ".kt",
-    ".rb", ".c", ".cc", ".cpp", ".h", ".hpp", ".swift", ".cs", ".php",
-    ".scala", ".vue", ".svelte",
+    ".py",
+    ".js",
+    ".jsx",
+    ".ts",
+    ".tsx",
+    ".go",
+    ".rs",
+    ".java",
+    ".kt",
+    ".rb",
+    ".c",
+    ".cc",
+    ".cpp",
+    ".h",
+    ".hpp",
+    ".swift",
+    ".cs",
+    ".php",
+    ".scala",
+    ".vue",
+    ".svelte",
 }
 
 DEFAULT_LIMIT = 300
