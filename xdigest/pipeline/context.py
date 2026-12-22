@@ -24,6 +24,7 @@ class SelectedStory:
     post_ids: list[str]
     n_accounts: int
     outside_list: bool
+    breaking: bool = False
 
 
 @dataclass

@@ -27,6 +27,7 @@ rank:
   author_bonus: 1.5
   repeat_window_days: 14
   breaking_authors: 4
+  window_hours: 36          # posts considered for clustering
 threads:
   max_threads: 5
   max_posts_per_thread: 15

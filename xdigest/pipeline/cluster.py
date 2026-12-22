@@ -1,64 +1,107 @@
-"""Group scored posts into stories and assign each to a section (section 7.4).
+"""Group scored posts into stories, rank them and assign sections (section 7.4).
 
-M0 placeholder: groups this run's posts by story_key and sections by max relevance. M2 builds
-the real ranking: the 36-hour window, the author bonus, repeat suppression and breaking.
+1. Posts created in the last `rank.window_hours`, grouped by story_key.
+2. Story score = max(relevance) + author_bonus * ln(distinct authors).
+3. Eligible at max relevance >= digest.low_min_relevance, unless delivered in the last
+   `rank.repeat_window_days` without its distinct authors having at least doubled since.
+4. Section by max relevance. `rank.breaking_authors` distinct tracked authors posting in this
+   run make a story breaking: Important whatever its relevance.
+5. Important and Medium are uncapped; Low keeps its top `digest.low_max` by story score.
 """
 
 from __future__ import annotations
 
+import math
 from collections import defaultdict
+from datetime import timedelta
 
 from xdigest.db import iso
 from xdigest.pipeline.context import RunContext, SelectedStory
 
-TRACKED = {"core", "probation", "grok"}
+TRACKED = ("core", "probation", "grok")
+ORDER = {"important": 0, "medium": 1, "low": 2}
 
 
 def run(ctx: RunContext) -> None:
+    since = iso(ctx.now - timedelta(hours=ctx.settings.rank.window_hours))
     rows = ctx.conn.execute(
-        "SELECT s.post_id, s.relevance, s.story_key, s.primary_url, p.author_id, a.tier "
-        "FROM scores s JOIN posts p ON p.post_id = s.post_id "
-        "LEFT JOIN accounts a ON a.user_id = p.author_id WHERE p.run_id = ?",
-        (ctx.run_id,),
+        "SELECT s.post_id, s.relevance, s.story_key, s.primary_url, p.author_id, p.run_id, "
+        "a.tier FROM scores s JOIN posts p ON p.post_id = s.post_id "
+        "LEFT JOIN accounts a ON a.user_id = p.author_id WHERE p.created_at >= ?",
+        (since,),
     ).fetchall()
     groups: dict[str, list] = defaultdict(list)
     for r in rows:
         groups[r["story_key"]].append(r)
 
-    d = ctx.settings.digest
-    selected: list[SelectedStory] = []
+    d, rank = ctx.settings.digest, ctx.settings.rank
+    candidates: list[SelectedStory] = []
+    suppressed = 0
     for key, posts in groups.items():
         top = max(p["relevance"] for p in posts)
         if top < d.low_min_relevance:
             continue
-        section = (
-            "important"
-            if top >= d.important_min_relevance
-            else "medium"
-            if top >= d.medium_min_relevance
-            else "low"
-        )
+        authors = {p["author_id"] for p in posts}
+        tracked = {p["author_id"] for p in posts if p["tier"] in TRACKED}
+        tracked_this_run = {
+            p["author_id"] for p in posts if p["tier"] in TRACKED and p["run_id"] == ctx.run_id
+        }
         primary = next((p["primary_url"] for p in posts if p["primary_url"]), None)
         story_id = _upsert_story(ctx, key, primary, [p["post_id"] for p in posts])
-        tracked = {p["author_id"] for p in posts if p["tier"] in TRACKED}
-        selected.append(
+        if _recently_delivered(ctx, story_id, len(authors)):
+            suppressed += 1
+            continue
+        breaking = len(tracked_this_run) >= rank.breaking_authors
+        candidates.append(
             SelectedStory(
                 story_id=story_id,
                 story_key=key,
-                section=section,
-                score=float(top),
+                section="important" if breaking else section_for(ctx, top),
+                score=top + rank.author_bonus * math.log(len(authors)),
                 primary_url=primary,
-                post_ids=[p["post_id"] for p in posts],
+                post_ids=sorted(p["post_id"] for p in posts),
                 n_accounts=len(tracked),
                 outside_list=not tracked,
+                breaking=breaking,
             )
         )
     ctx.conn.commit()
 
-    selected.sort(key=lambda s: (-s.score, -s.n_accounts, s.story_key))
-    low = [s for s in selected if s.section == "low"][: d.low_max]
-    ctx.selected = [s for s in selected if s.section != "low"] + low
-    ctx.stats["stories"] = len(ctx.selected)
+    candidates.sort(key=lambda s: (ORDER[s.section], -s.score, s.story_key))
+    low = [s for s in candidates if s.section == "low"]
+    ctx.selected = [s for s in candidates if s.section != "low"] + low[: d.low_max]
+    ctx.stats.update(
+        stories=len(ctx.selected),
+        repeat_suppressed=suppressed,
+        low_cut=max(len(low) - d.low_max, 0),
+    )
+
+
+def section_for(ctx: RunContext, relevance: int) -> str:
+    d = ctx.settings.digest
+    if relevance >= d.important_min_relevance:
+        return "important"
+    if relevance >= d.medium_min_relevance:
+        return "medium"
+    return "low"
+
+
+def _recently_delivered(ctx: RunContext, story_id: int, authors_now: int) -> bool:
+    """In a digest within the repeat window, and authors have not doubled since then."""
+    since = iso(ctx.now - timedelta(days=ctx.settings.rank.repeat_window_days))
+    last = ctx.conn.execute(
+        "SELECT MAX(d.sent_at) FROM digest_items di JOIN digests d ON d.digest_id = di.digest_id "
+        "WHERE di.story_id = ? AND d.sent_at >= ?",
+        (story_id, since),
+    ).fetchone()[0]
+    if last is None:
+        return False
+    authors_then = ctx.conn.execute(
+        "SELECT COUNT(DISTINCT p.author_id) FROM story_posts sp JOIN posts p ON p.post_id = "
+        "sp.post_id WHERE sp.story_id = ? AND p.fetched_at <= ?",
+        (story_id, last),
+    ).fetchone()[0]
+    return authors_now < 2 * max(authors_then, 1)
 
 
 def _upsert_story(ctx: RunContext, key: str, primary: str | None, post_ids: list[str]) -> int:

@@ -79,6 +79,7 @@ class Rank:
     author_bonus: float
     repeat_window_days: int
     breaking_authors: int
+    window_hours: int
 
 
 @dataclass
