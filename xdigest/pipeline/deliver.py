@@ -63,8 +63,7 @@ def build(ctx: RunContext) -> Digest:
     if not ctx.written:
         low = [messages.nothing_above_bar()]
 
-    delivered_posts = sum(len(s.post_ids) for s in ctx.selected)
-    ctx.stats["posts_filtered"] = max(ctx.stats["posts_read"] - delivered_posts, 0)
+    ctx.stats["posts_filtered"] = _filtered(ctx)
 
     spend = sum(ledger.month_to_date(ctx.conn, ctx.now).values())
     local_now = ctx.now.astimezone(ctx.settings.tz)
@@ -80,3 +79,15 @@ def build(ctx: RunContext) -> Digest:
             ctx.settings.budget_usd.total,
         ),
     )
+
+
+def _filtered(ctx: RunContext) -> int:
+    """Posts fetched by this run's API lane that are in no story of this digest."""
+    delivered = {pid for s in ctx.selected for pid in s.post_ids}
+    fetched = [
+        r[0]
+        for r in ctx.conn.execute(
+            "SELECT post_id FROM posts WHERE run_id = ? AND lane = 'api'", (ctx.run_id,)
+        )
+    ]
+    return sum(pid not in delivered for pid in fetched)

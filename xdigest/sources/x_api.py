@@ -22,6 +22,7 @@ TWEET_FIELDS = (
 )
 ENDPOINT_MIN_RESULTS = 5  # /2/users/{id}/tweets rejects max_results below 5
 ENDPOINT_MAX_RESULTS = 100
+SEARCH_MIN_RESULTS = 10  # /2/tweets/search/recent rejects max_results below 10
 USERS_PER_LOOKUP = 100  # /2/users/by accepts at most 100 usernames
 _MEDIA_URL = re.compile(r"^https?://(?:x|twitter)\.com/[^/]+/status/\d+/(?:photo|video)/")
 
@@ -75,7 +76,17 @@ class XApiSource:
         return FetchResult(posts, billed_units=len(posts), truncated=truncated)
 
     def fetch_thread(self, conversation_id: str, author_handle: str, *, limit: int) -> FetchResult:
-        raise NotImplementedError("thread fetch is built in milestone M2")
+        """The author's own posts in a conversation, via recent search (last 7 days)."""
+        params = {
+            "query": f"conversation_id:{conversation_id} from:{author_handle}",
+            "max_results": max(SEARCH_MIN_RESULTS, min(limit, ENDPOINT_MAX_RESULTS)),
+            "tweet.fields": TWEET_FIELDS + ",author_id",
+        }
+        body = self._get("/tweets/search/recent", params)
+        posts = [parse_post(t, t.get("author_id", "")) for t in body.get("data", [])]
+        posts.sort(key=lambda p: int(p.post_id))
+        truncated = "next_token" in (body.get("meta") or {})
+        return FetchResult(posts[:limit], billed_units=len(posts), truncated=truncated)
 
     def fetch_post(self, post_id: str) -> FetchResult:
         raise NotImplementedError("single-post lookup for !missed is built in milestone M4")

@@ -25,6 +25,7 @@ class SelectedStory:
     n_accounts: int
     outside_list: bool
     breaking: bool = False
+    thread_link: str | None = None
 
 
 @dataclass

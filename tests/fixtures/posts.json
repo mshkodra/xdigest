@@ -124,5 +124,13 @@
     "created_at": "2026-12-18T20:40:00Z",
     "text": "bench-tier account: never fetched.",
     "urls": []
+  },
+  {
+    "post_id": "9020",
+    "author_id": "101",
+    "created_at": "2026-12-18T15:12:00Z",
+    "conversation_id": "9002",
+    "text": "2/ The router is a 2-layer MLP over pooled key blocks. Code is not released yet.",
+    "urls": []
   }
 ]

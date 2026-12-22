@@ -48,7 +48,8 @@ def run(ctx: RunContext) -> None:
     rows = ctx.conn.execute(
         "SELECT p.post_id, p.text, p.urls, a.handle FROM posts p "
         "JOIN accounts a ON a.user_id = p.author_id "
-        "LEFT JOIN scores s ON s.post_id = p.post_id WHERE s.post_id IS NULL ORDER BY p.post_id"
+        "LEFT JOIN scores s ON s.post_id = p.post_id "
+        "WHERE s.post_id IS NULL AND p.lane != 'thread' ORDER BY p.post_id"
     ).fetchall()
     ctx.stats["scored"] = 0
     if not rows:

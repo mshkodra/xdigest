@@ -32,7 +32,7 @@ class FakePostSource:
         self, user_id: str, *, since_id: str | None, start_time: datetime | None, limit: int
     ) -> FetchResult:
         self.calls.append(("fetch_user_posts", user_id))
-        posts = [p for p in self.posts if p.author_id == user_id]
+        posts = [p for p in self.posts if p.author_id == user_id and not _is_reply(p)]
         if since_id is not None:
             posts = [p for p in posts if int(p.post_id) > int(since_id)]
         elif start_time is not None:
@@ -95,3 +95,8 @@ class RecordedTransport:
                     raise name
                 return Response(status, dict(extra), fixtures.load(name, self.directory))
         raise AssertionError(f"RecordedTransport has no response left for {url}")
+
+
+def _is_reply(post: Post) -> bool:
+    """Mirrors exclude=replies: a post inside someone's conversation, not its head."""
+    return bool(post.conversation_id) and post.conversation_id != post.post_id

@@ -24,4 +24,4 @@ Low
 - Gaps in async fn in traits: Dyn dispatch is the main missing piece. https://blog.example.dev/async-fn-in-traits-gaps
 - OpenEval leaderboard update: Adds 3 coding tasks and re-ranks the top 10. https://openeval.example/leaderboard
 
-End of digest. 11 posts read, 2 filtered out. Next: Sat 07:00. Spend: 0.06 of 46 USD.
+End of digest. 11 posts read, 2 filtered out. Next: Sat 07:00. Spend: 0.07 of 46 USD.
