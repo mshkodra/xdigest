@@ -10,14 +10,13 @@ from datetime import UTC, datetime
 from xdigest import accounts, commands, fixtures, messages, services
 from xdigest.config import Models, load_dotenv, load_settings
 from xdigest.db import connect, db_path, migrate, parse_iso
-from xdigest.errors import ConfigError, XDigestError
+from xdigest.errors import XDigestError
 from xdigest.pipeline.context import RunContext
 from xdigest.pipeline.runner import execute, last_failure
 
 # Subcommands whose logic lands in a later milestone (system overview section 11).
 LATER = {
     "seed-following": "M4",
-    "inbox": "M3",
     "review": "M4",
     "accounts": "M4",
     "miss": "M4",
@@ -39,6 +38,8 @@ def main(argv: list[str] | None = None) -> int:
             "resolve-handles": commands.resolve_handles,
             "score": commands.score,
             "digest": commands.digest,
+            "inbox": commands.inbox,
+            "discord-check": commands.discord_check,
             "report-failure": _report_failure,
         }[args.command]
         return handler(args)
@@ -51,6 +52,7 @@ def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="xdigest", description="AI, SWE and ML digest from X.")
     sub = p.add_subparsers(dest="command", required=True, metavar="<command>")
     sub.add_parser("init-db", help="Create the database")
+    sub.add_parser("discord-check", help="Post one test message to the Discord channel")
     run = sub.add_parser("run", help="Whole pipeline, posts a digest")
     mode = run.add_mutually_exclusive_group()
     mode.add_argument(
@@ -175,7 +177,7 @@ def _report_failure(args: argparse.Namespace) -> int:
     print(message.text)
     try:
         services.real_notifier().send_text(message.text, silent=False)
-    except (NotImplementedError, ConfigError) as e:
+    except XDigestError as e:
         print(f"Not posted to Discord: {e}", file=sys.stderr)
     return 0
 

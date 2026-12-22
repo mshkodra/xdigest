@@ -89,7 +89,25 @@ class XApiSource:
         return FetchResult(posts[:limit], billed_units=len(posts), truncated=truncated)
 
     def fetch_post(self, post_id: str) -> FetchResult:
-        raise NotImplementedError("single-post lookup for !missed is built in milestone M4")
+        """One post with its author's handle. Billed as one post read and one user read."""
+        params = {
+            "tweet.fields": TWEET_FIELDS + ",author_id",
+            "expansions": "author_id",
+            "user.fields": "username",
+        }
+        try:
+            body = self._get(f"/tweets/{post_id}", params)
+        except XApiError as e:
+            if "404" in e.cause:
+                return FetchResult([], billed_units=0, truncated=False)
+            raise
+        t = body.get("data")
+        if not t:  # deleted or protected: X answers 200 with only `errors`
+            return FetchResult([], billed_units=0, truncated=False)
+        users = {u["id"]: u["username"] for u in (body.get("includes") or {}).get("users", [])}
+        return FetchResult(
+            [parse_post(t, t.get("author_id", ""))], billed_units=1, truncated=False, authors=users
+        )
 
     def _get(self, path: str, params: dict) -> dict:
         headers = {"Authorization": f"Bearer {self._token}", "User-Agent": "xdigest"}

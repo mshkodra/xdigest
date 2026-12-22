@@ -8,6 +8,8 @@ from xdigest.models import DeliveryReceipt, Digest, Update
 
 
 class Notifier(Protocol):
+    owner_id: str  # only this user's commands are applied
+
     def send_digest(self, digest: Digest) -> DeliveryReceipt:
         """Header id + one id per Important and Medium item."""
         ...
@@ -17,6 +19,8 @@ class Notifier(Protocol):
     ) -> str:
         """Returns the message id."""
         ...
+
+    def react(self, message_id: str, emoji: str) -> None: ...
 
     def drain_updates(
         self, *, since_message_id: str | None, watch_message_ids: list[str]

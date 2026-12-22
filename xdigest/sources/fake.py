@@ -49,7 +49,9 @@ class FakePostSource:
     def fetch_post(self, post_id: str) -> FetchResult:
         self.calls.append(("fetch_post", post_id))
         posts = [p for p in self.posts if p.post_id == post_id]
-        return FetchResult(posts, billed_units=len(posts), truncated=False)
+        handles = {a["user_id"]: a["handle"] for a in self.accounts}
+        authors = {p.author_id: handles[p.author_id] for p in posts if p.author_id in handles}
+        return FetchResult(posts, billed_units=len(posts), truncated=False, authors=authors)
 
 
 class FakeSweepSource:

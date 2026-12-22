@@ -54,7 +54,16 @@ def parse(text: str) -> tuple[list[str], list[str]]:
 
 
 def resolve_and_add(
-    conn: sqlite3.Connection, settings: Settings, source: PostSource, text: str, now: datetime
+    conn: sqlite3.Connection,
+    settings: Settings,
+    source: PostSource,
+    text: str,
+    now: datetime,
+    *,
+    tier: str = "core",
+    origin: str = "seed",
+    command: str = "resolve-handles",
+    run_id: int | None = None,
 ) -> ResolveResult:
     handles, invalid = parse(text)
     result = ResolveResult(invalid=invalid)
@@ -67,13 +76,13 @@ def resolve_and_add(
     price = settings.prices.x_user_read
     ledger.record(
         conn,
-        run_id=None,
+        run_id=run_id,
         now=now,
         provider="x",
         kind="user_read",
         units=len(users),
         unit_cost=price,
-        meta={"command": "resolve-handles"},
+        meta={"command": command},
     )
     result.cost_usd = len(users) * price
     for u in users:
@@ -82,8 +91,8 @@ def resolve_and_add(
             user_id=u.user_id,
             handle=u.handle,
             display_name=u.display_name,
-            tier="core",
-            source="seed",
+            tier=tier,
+            source=origin,
             now=now,
         )
         result.added.append(u.handle)

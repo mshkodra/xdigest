@@ -14,6 +14,7 @@ from xdigest.errors import ConfigError
 from xdigest.notify.fake import PrintNotifier
 from xdigest.pipeline import budget, cluster, deliver, threads, write
 from xdigest.pipeline import fetch as fetch_step
+from xdigest.pipeline import inbox as inbox_step
 from xdigest.pipeline import score as score_step
 from xdigest.pipeline.context import RunContext
 from xdigest.pipeline.runner import execute
@@ -126,3 +127,34 @@ def _run_cost(conn, run_id: int | None) -> float:
     return conn.execute(
         "SELECT COALESCE(SUM(cost_usd), 0) FROM spend_ledger WHERE run_id = ?", (run_id,)
     ).fetchone()[0]
+
+
+def inbox(args: argparse.Namespace) -> int:
+    """Apply Discord reactions and owner commands. Hourly, and at the start of every run."""
+    settings = load_settings()
+    conn = open_db()
+    ctx = RunContext(
+        conn, settings, services.real(deliver=True, settings=settings), datetime.now(UTC)
+    )
+    try:
+        execute(ctx, [("inbox", inbox_step.run)], kind="inbox")
+    finally:
+        conn.close()
+    st = ctx.stats
+    print(
+        f"Inbox done: {st['commands_applied']} commands applied, {st['commands_ignored']} "
+        f"ignored, {st['feedback_changed']} feedback changes."
+    )
+    return 0
+
+
+def discord_check(args: argparse.Namespace) -> int:
+    """Post one message, react to it and read the channel back: proves token, channel id and
+    the bot's permissions in one go."""
+    notifier = services.real(deliver=True, settings=load_settings()).notifier
+    mid = notifier.send_text(
+        "Discord check: xdigest can post, react and read here.", reactions=["✅"], silent=True
+    )
+    notifier.drain_updates(since_message_id=None, watch_message_ids=[mid])
+    print(f"Discord check passed: posted message {mid}, added a reaction, read the channel.")
+    return 0

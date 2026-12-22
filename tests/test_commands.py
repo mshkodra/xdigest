@@ -88,3 +88,17 @@ def test_score_then_digest_print_without_posting(fake_x, tmp_path, capsys, monke
     assert "Digest printed: " in out and "Not posted." in out
     conn = dbmod.connect(dbmod.db_path())
     assert conn.execute("SELECT COUNT(*) FROM digests").fetchone()[0] == 0
+
+
+def test_discord_check_posts_reacts_and_reads(monkeypatch, capsys):
+    from xdigest import services
+    from xdigest.notify.discord import DiscordRestNotifier
+    from xdigest.notify.fake import FakeDiscordServer
+
+    server = FakeDiscordServer()
+    client = DiscordRestNotifier("t", "C1", "42", transport=server, sleep=lambda s: None)
+    monkeypatch.setattr(services, "real", lambda **kw: services.Services(None, None, None, client))
+    assert main(["discord-check"]) == 0
+    assert capsys.readouterr().out.startswith("Discord check passed")
+    (msg,) = server.messages.values()
+    assert msg["reactions"][0]["emoji"]["name"] == "✅"

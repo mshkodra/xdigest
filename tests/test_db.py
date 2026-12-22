@@ -2,7 +2,7 @@ import sqlite3
 
 import pytest
 
-from xdigest.db import connect, migrate
+from xdigest.db import REPO_ROOT, connect, migrate
 
 TABLES = {
     "accounts",
@@ -20,12 +20,14 @@ TABLES = {
     "spend_ledger",
     "runs",
     "kv",
+    "commands",
 }
 
 
 def test_migrate_creates_every_table_once(tmp_path):
     conn = connect(tmp_path / "x.db")
-    assert migrate(conn) == 1
+    n = len(list((REPO_ROOT / "migrations").glob("*.sql")))
+    assert migrate(conn) == n
     assert migrate(conn) == 0
     names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert TABLES <= names

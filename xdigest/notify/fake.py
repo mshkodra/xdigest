@@ -11,9 +11,15 @@ from xdigest.models import Command, DeliveryReceipt, Digest, Message, Reaction, 
 class FakeNotifier:
     """Records every message sent. `updates` is what drain_updates will return."""
 
+    owner_id = "42"
+
     def __init__(self, updates: list[Update] | None = None):
         self.sent: list[tuple[str, Message]] = []
         self.updates = list(updates or [])
+        self.reacted: list[tuple[str, str]] = []
+
+    def react(self, message_id: str, emoji: str) -> None:
+        self.reacted.append((message_id, emoji))
 
     def send_digest(self, digest: Digest) -> DeliveryReceipt:
         header_id = self._post(digest.header)

@@ -31,6 +31,7 @@ class FetchResult:
     posts: list[Post]
     billed_units: int  # resources returned, as the source bills them
     truncated: bool  # more posts existed than `limit`
+    authors: dict[str, str] = field(default_factory=dict)  # user id -> handle, when returned
 
 
 @dataclass

@@ -15,6 +15,7 @@ from datetime import datetime
 from xdigest import ledger, messages
 from xdigest.config import Settings
 from xdigest.db import kv_get, kv_set
+from xdigest.errors import XDigestError
 from xdigest.pipeline.context import RunContext
 from xdigest.sources.x_api import ENDPOINT_MIN_RESULTS
 
@@ -89,5 +90,5 @@ def run(ctx: RunContext) -> None:
     )
     try:
         ctx.services.notifier.send_text(notice.text, silent=notice.silent)
-    except NotImplementedError:  # until Discord delivery lands in M3
-        print(f"Budget notice not posted yet: {notice.text}", file=sys.stderr)
+    except XDigestError as e:  # a lost notice must not stop the run; the level is applied
+        print(f"Budget notice not posted ({e}): {notice.text}", file=sys.stderr)
