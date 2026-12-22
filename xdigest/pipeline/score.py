@@ -12,7 +12,10 @@ import jsonschema
 
 from xdigest.db import iso
 from xdigest.errors import ConfigError, StepError
+from xdigest.llm.providers import LLMRefusal
+from xdigest.pipeline import fewshot
 from xdigest.pipeline.context import RunContext, read_text
+from xdigest.storykey import story_key
 
 CATEGORIES = ["release", "research", "tooling", "engineering", "industry", "opinion", "noise"]
 
@@ -47,8 +50,8 @@ def run(ctx: RunContext) -> None:
         "JOIN accounts a ON a.user_id = p.author_id "
         "LEFT JOIN scores s ON s.post_id = p.post_id WHERE s.post_id IS NULL ORDER BY p.post_id"
     ).fetchall()
+    ctx.stats["scored"] = 0
     if not rows:
-        ctx.stats["scored"] = 0
         return
     if not model:
         raise ConfigError(
@@ -56,22 +59,40 @@ def run(ctx: RunContext) -> None:
             "is not set",
             "add SCORER_MODEL as a repository secret, or to .env for local runs",
         )
-    system = "\n\n".join(t for t in (read_text("prompts/scorer.md"), read_text("profile.md")) if t)
+    parts = (
+        read_text("prompts/scorer.md"),
+        read_text("profile.md"),
+        fewshot.block(ctx.conn, ctx.settings.score.fewshot_each),
+    )
+    system = "\n\n".join(t for t in parts if t)
     size = ctx.settings.score.batch_size
-    scored = 0
+    retry_size = max(1, size // RETRY_DIVISOR)
     for i in range(0, len(rows), size):
         batch = rows[i : i + size]
-        payload = {
-            "posts": [
-                {
-                    "post_id": r["post_id"],
-                    "author": r["handle"],
-                    "text": r["text"],
-                    "urls": json.loads(r["urls"]),
-                }
-                for r in batch
-            ]
-        }
+        missing = _score_batch(ctx, model, system, batch, final=False)
+        for j in range(0, len(missing), retry_size):
+            _score_batch(ctx, model, system, missing[j : j + retry_size], final=True)
+
+
+RETRY_DIVISOR = 4  # dropped posts are retried once, in batches a quarter of the size
+
+
+def _score_batch(ctx: RunContext, model: str, system: str, batch: list, *, final: bool) -> list:
+    """Score `batch`; return the posts the model left out. On the final try, store those at 0."""
+    payload = {
+        "posts": [
+            {
+                "post_id": r["post_id"],
+                "author": r["handle"],
+                "text": r["text"],
+                "urls": json.loads(r["urls"]),
+            }
+            for r in batch
+        ]
+    }
+    by_id: dict[str, dict] = {}
+    reason = "scorer_dropped"
+    try:
         out, usage = ctx.services.llm.complete_json(
             model=model, system=system, user=json.dumps(payload), schema=SCHEMA
         )
@@ -79,33 +100,43 @@ def run(ctx: RunContext) -> None:
         try:
             jsonschema.validate(out, SCHEMA)
         except jsonschema.ValidationError as e:
-            raise StepError(
-                "score",
-                f"scorer output did not match its schema ({e.message})",
-                "check that SCORER_MODEL returns JSON, then re-run",
-            ) from e
+            if final:
+                raise StepError(
+                    "score",
+                    f"scorer output did not match its schema twice ({e.message})",
+                    "check that SCORER_MODEL is a current model id, then re-run",
+                ) from e
+            return list(batch)
         by_id = {s["post_id"]: s for s in out["scores"]}
-        for r in batch:
-            s = by_id.get(r["post_id"]) or {
-                "relevance": 0,
-                "category": "noise",
-                "story_key": f"topic:post-{r['post_id']}",
-                "reason": "scorer_dropped",
-            }
-            ctx.conn.execute(
-                "INSERT OR IGNORE INTO scores (post_id, relevance, category, story_key, "
-                "primary_url, reason, model, scored_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (
-                    r["post_id"],
-                    s["relevance"],
-                    s["category"],
-                    s["story_key"],
-                    s.get("primary_url"),
-                    s.get("reason"),
-                    model,
-                    iso(ctx.now),
-                ),
-            )
-            scored += 1
-        ctx.conn.commit()
-    ctx.stats["scored"] = scored
+    except LLMRefusal:
+        reason = "scorer_refused"
+    missing = [r for r in batch if r["post_id"] not in by_id]
+    for r in batch:
+        s = by_id.get(r["post_id"])
+        if s is None and not final:
+            continue
+        s = s or {
+            "relevance": 0,
+            "category": "noise",
+            "story_key": "topic:unscored",
+            "primary_url": None,
+            "reason": reason,
+        }
+        key, primary = story_key(s.get("primary_url"), json.loads(r["urls"]), s["story_key"])
+        ctx.conn.execute(
+            "INSERT OR IGNORE INTO scores (post_id, relevance, category, story_key, "
+            "primary_url, reason, model, scored_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                r["post_id"],
+                s["relevance"],
+                s["category"],
+                key,
+                primary,
+                s.get("reason"),
+                model,
+                iso(ctx.now),
+            ),
+        )
+        ctx.stats["scored"] += 1
+    ctx.conn.commit()
+    return [] if final else missing
