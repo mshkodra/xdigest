@@ -1,16 +1,128 @@
 [
-  {"post_id": "9001", "author_id": "101", "created_at": "2026-12-17T10:00:00Z", "text": "Older than the first-fetch lookback; must never be fetched.", "urls": ["https://arxiv.org/abs/2612.00007"]},
-  {"post_id": "9002", "author_id": "101", "created_at": "2026-12-18T15:10:00Z", "conversation_id": "9002", "text": "New paper: SparseRoute routes each query to 64 key blocks picked by a learned router. Attention FLOPs drop 3.1x at 128k tokens; LongBench drops 0.4 points vs dense attention on a 7B model. Thread below.", "urls": ["https://arxiv.org/abs/2612.04512"]},
-  {"post_id": "9003", "author_id": "103", "created_at": "2026-12-18T16:02:00Z", "is_quote": true, "text": "The SparseRoute router is tiny. Curious whether the 3.1x holds above 7B; they only show 7B.", "urls": ["https://arxiv.org/abs/2612.04512"], "mentions": ["ada_ml"]},
-  {"post_id": "9004", "author_id": "106", "created_at": "2026-12-18T17:30:00Z", "text": "SparseRoute eval note: the 0.4-point LongBench gap is the authors' own run. No independent replication yet.", "urls": ["https://arxiv.org/abs/2612.04512"]},
-  {"post_id": "9005", "author_id": "104", "created_at": "2026-12-18T18:00:00Z", "text": "Northwind Labs ships Atlas-2 on its API today: 0.40 USD per million input tokens, 1.60 USD per million output, 256k context. Lab reports 71.2% on SWE-bench Verified. Atlas-1 was 1.00 USD per million input.", "urls": ["https://northwind.example/blog/atlas-2"]},
-  {"post_id": "9006", "author_id": "102", "created_at": "2026-12-18T19:00:00Z", "text": "fastq 1.0 is out: Rust job queue on Postgres. Their benchmark: 48k jobs/s on one node, up from 12k in 0.9.", "urls": ["https://github.com/example-org/fastq"]},
-  {"post_id": "9007", "author_id": "105", "created_at": "2026-12-18T19:20:00Z", "text": "Trying fastq 1.0 this week; the 48k jobs/s number is from their own benchmark.", "urls": ["https://github.com/example-org/fastq"]},
-  {"post_id": "9008", "author_id": "105", "created_at": "2026-12-18T20:00:00Z", "text": "Linkwave postmortem: the 47-minute outage on 16 Dec came from a config push that skipped canary. Fix: every push now gates on a 5% canary.", "urls": ["https://status.linkwave.example/postmortems/2026-12-16"]},
-  {"post_id": "9009", "author_id": "102", "created_at": "2026-12-18T21:00:00Z", "text": "Good write-up of what is still missing for async fn in traits, mainly dyn dispatch.", "urls": ["https://blog.example.dev/async-fn-in-traits-gaps"]},
-  {"post_id": "9010", "author_id": "103", "created_at": "2026-12-18T22:00:00Z", "text": "OpenEval leaderboard adds 3 coding tasks and re-ranks its top 10.", "urls": ["https://openeval.example/leaderboard"]},
-  {"post_id": "9011", "author_id": "104", "created_at": "2026-12-18T23:00:00Z", "text": "We're hiring a research engineer! DM me.", "urls": []},
-  {"post_id": "9012", "author_id": "101", "created_at": "2026-12-19T00:30:00Z", "text": "Hot take: most benchmarks are vibes.", "urls": []},
-  {"post_id": "9013", "author_id": "107", "created_at": "2026-12-18T20:30:00Z", "text": "grok-tier account: reached only by the search lane, never by the API lane.", "urls": []},
-  {"post_id": "9014", "author_id": "108", "created_at": "2026-12-18T20:40:00Z", "text": "bench-tier account: never fetched.", "urls": []}
+  {
+    "post_id": "9001",
+    "author_id": "101",
+    "created_at": "2026-12-17T10:00:00Z",
+    "text": "Older than the first-fetch lookback; must never be fetched.",
+    "urls": [
+      "https://arxiv.org/abs/2612.00007"
+    ]
+  },
+  {
+    "post_id": "9002",
+    "author_id": "101",
+    "created_at": "2026-12-18T15:10:00Z",
+    "conversation_id": "9002",
+    "text": "New paper: SparseRoute routes each query to 64 key blocks picked by a learned router. Attention FLOPs drop 3.1x at 128k tokens; LongBench drops 0.4 points vs dense attention on a 7B model. Thread below.",
+    "urls": [
+      "https://arxiv.org/abs/2612.04512"
+    ]
+  },
+  {
+    "post_id": "9003",
+    "author_id": "103",
+    "created_at": "2026-12-18T16:02:00Z",
+    "is_quote": true,
+    "text": "The SparseRoute router is tiny. Curious whether the 3.1x holds above 7B; they only show 7B.",
+    "urls": [
+      "https://arxiv.org/abs/2612.04512"
+    ],
+    "mentions": [
+      "ada_ml",
+      "newcomer_nia"
+    ]
+  },
+  {
+    "post_id": "9004",
+    "author_id": "106",
+    "created_at": "2026-12-18T17:30:00Z",
+    "text": "SparseRoute eval note: the 0.4-point LongBench gap is the authors' own run. No independent replication yet.",
+    "urls": [
+      "https://arxiv.org/abs/2612.04512"
+    ]
+  },
+  {
+    "post_id": "9005",
+    "author_id": "104",
+    "created_at": "2026-12-18T18:00:00Z",
+    "text": "Northwind Labs ships Atlas-2 on its API today: 0.40 USD per million input tokens, 1.60 USD per million output, 256k context. Lab reports 71.2% on SWE-bench Verified. Atlas-1 was 1.00 USD per million input.",
+    "urls": [
+      "https://northwind.example/blog/atlas-2"
+    ]
+  },
+  {
+    "post_id": "9006",
+    "author_id": "102",
+    "created_at": "2026-12-18T19:00:00Z",
+    "text": "fastq 1.0 is out: Rust job queue on Postgres. Their benchmark: 48k jobs/s on one node, up from 12k in 0.9.",
+    "urls": [
+      "https://github.com/example-org/fastq"
+    ]
+  },
+  {
+    "post_id": "9007",
+    "author_id": "105",
+    "created_at": "2026-12-18T19:20:00Z",
+    "text": "Trying fastq 1.0 this week; the 48k jobs/s number is from their own benchmark.",
+    "urls": [
+      "https://github.com/example-org/fastq",
+      "https://x.com/outside_olga/status/8800"
+    ],
+    "is_quote": true
+  },
+  {
+    "post_id": "9008",
+    "author_id": "105",
+    "created_at": "2026-12-18T20:00:00Z",
+    "text": "Linkwave postmortem: the 47-minute outage on 16 Dec came from a config push that skipped canary. Fix: every push now gates on a 5% canary.",
+    "urls": [
+      "https://status.linkwave.example/postmortems/2026-12-16"
+    ]
+  },
+  {
+    "post_id": "9009",
+    "author_id": "102",
+    "created_at": "2026-12-18T21:00:00Z",
+    "text": "Good write-up of what is still missing for async fn in traits, mainly dyn dispatch.",
+    "urls": [
+      "https://blog.example.dev/async-fn-in-traits-gaps"
+    ]
+  },
+  {
+    "post_id": "9010",
+    "author_id": "103",
+    "created_at": "2026-12-18T22:00:00Z",
+    "text": "OpenEval leaderboard adds 3 coding tasks and re-ranks its top 10.",
+    "urls": [
+      "https://openeval.example/leaderboard"
+    ]
+  },
+  {
+    "post_id": "9011",
+    "author_id": "104",
+    "created_at": "2026-12-18T23:00:00Z",
+    "text": "We're hiring a research engineer! DM me.",
+    "urls": []
+  },
+  {
+    "post_id": "9012",
+    "author_id": "101",
+    "created_at": "2026-12-19T00:30:00Z",
+    "text": "Hot take: most benchmarks are vibes.",
+    "urls": []
+  },
+  {
+    "post_id": "9013",
+    "author_id": "107",
+    "created_at": "2026-12-18T20:30:00Z",
+    "text": "grok-tier account: reached only by the search lane, never by the API lane.",
+    "urls": []
+  },
+  {
+    "post_id": "9014",
+    "author_id": "108",
+    "created_at": "2026-12-18T20:40:00Z",
+    "text": "bench-tier account: never fetched.",
+    "urls": []
+  }
 ]

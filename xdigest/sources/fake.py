@@ -7,6 +7,7 @@ from pathlib import Path
 
 from xdigest import fixtures
 from xdigest.db import parse_iso
+from xdigest.http import Response
 from xdigest.models import FetchResult, Post, SweepItem, SweepResult, Usage, UserRef
 
 
@@ -69,3 +70,28 @@ class FakeSweepSource:
     def sweep_topic(self, prompt: str, *, since: date, until: date) -> SweepResult:
         self.calls.append("sweep_topic")
         return SweepResult([SweepItem(**i) for i in self.data["topic"]], Usage(tool_calls=1))
+
+
+class RecordedTransport:
+    """Serves recorded X API responses from `tests/fixtures/x_api/`, in order, per path suffix.
+
+    `routes` maps a path suffix (e.g. "/users/by") to a list of (status, fixture name, headers).
+    Every request is kept in `requests` so tests can assert on parameters.
+    """
+
+    def __init__(
+        self, routes: dict[str, list[tuple[int, str, dict]]], directory: Path | None = None
+    ):
+        self.routes = {k: list(v) for k, v in routes.items()}
+        self.directory = (directory or fixtures.fixtures_dir()) / "x_api"
+        self.requests: list[tuple[str, dict]] = []
+
+    def get(self, url: str, *, params: dict, headers: dict) -> Response:
+        self.requests.append((url, dict(params)))
+        for suffix, queue in self.routes.items():
+            if url.endswith(suffix) and queue:
+                status, name, extra = queue.pop(0)
+                if isinstance(name, Exception):
+                    raise name
+                return Response(status, dict(extra), fixtures.load(name, self.directory))
+        raise AssertionError(f"RecordedTransport has no response left for {url}")

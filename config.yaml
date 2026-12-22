@@ -19,6 +19,7 @@ fetch:
   probation_cap: 5
   run_post_cap: 300
   first_fetch_lookback_hours: 24
+  quiet_accounts_once_a_day: true   # an account that returned 0 posts waits for the next local day
 score:
   batch_size: 40
   fewshot_each: 15
@@ -39,6 +40,14 @@ list:
   review_max_adds: 3
   review_max_drops: 3
 budget_usd: {x: 35, xai: 5, llm: 6}
+budget_guard:                     # section 9; ratios of the X API budget
+  level1_projected_ratio: 1.0     # skip thread fetch
+  level2_projected_ratio: 1.15    # probation cap
+  level3_projected_ratio: 1.3     # core cap
+  level4_mtd_ratio: 0.9           # one fetch per day
+  level5_mtd_ratio: 1.0           # no X calls
+  level2_probation_cap: 2
+  level3_core_cap: 5
 prices:
   x_post_read: 0.005
   x_user_read: 0.010

@@ -1,0 +1,38 @@
+{
+  "data": [
+    {
+      "id": "1870000000000000003",
+      "text": "Long post, truncated in text… https://t.co/aaa",
+      "created_at": "2026-12-18T20:00:00.000Z",
+      "lang": "en",
+      "conversation_id": "1870000000000000003",
+      "edit_history_tweet_ids": ["1870000000000000003"],
+      "public_metrics": {"retweet_count": 4, "reply_count": 2, "like_count": 30, "quote_count": 1, "bookmark_count": 5, "impression_count": 900},
+      "note_tweet": {
+        "text": "Long post with the full text, over 280 characters, which only the note_tweet field carries. It cites a paper and a repo.",
+        "entities": {"urls": [{"start": 0, "end": 23, "url": "https://t.co/bbb", "expanded_url": "https://github.com/example-org/fastq", "display_url": "github.com/example-org/fastq"}]}
+      },
+      "entities": {
+        "urls": [{"start": 31, "end": 54, "url": "https://t.co/aaa", "expanded_url": "https://arxiv.org/abs/2612.04512", "unwound_url": "https://arxiv.org/abs/2612.04512", "display_url": "arxiv.org/abs/2612.04512"}],
+        "mentions": [{"start": 0, "end": 7, "username": "outside_olga", "id": "301"}]
+      }
+    },
+    {
+      "id": "1870000000000000002",
+      "text": "Worth reading. https://t.co/ccc https://t.co/ddd",
+      "created_at": "2026-12-18T18:00:00.000Z",
+      "lang": "en",
+      "conversation_id": "1870000000000000002",
+      "referenced_tweets": [{"type": "quoted", "id": "1869999999999999999"}],
+      "public_metrics": {"retweet_count": 0, "reply_count": 0, "like_count": 3, "quote_count": 0},
+      "entities": {
+        "urls": [
+          {"start": 15, "end": 38, "url": "https://t.co/ccc", "expanded_url": "https://twitter.com/new_voice/status/1869999999999999999", "display_url": "x.com/new_voice/stat…"},
+          {"start": 39, "end": 62, "url": "https://t.co/ddd", "expanded_url": "https://x.com/ada_ml/status/1870000000000000002/photo/1", "display_url": "pic.x.com/ddd"}
+        ],
+        "mentions": [{"start": 0, "end": 10, "username": "Kernel_Kat", "id": "202"}]
+      }
+    }
+  ],
+  "meta": {"result_count": 2, "newest_id": "1870000000000000003", "oldest_id": "1870000000000000002", "next_token": "7140dibdnow9c7btw4b2q6e0rbw9ksxdxtiwe"}
+}

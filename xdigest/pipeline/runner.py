@@ -7,7 +7,7 @@ import sqlite3
 from collections.abc import Callable
 
 from xdigest.db import iso, utcnow_iso
-from xdigest.errors import ConfigError, StepError
+from xdigest.errors import StepError, XDigestError
 from xdigest.pipeline import (
     budget,
     cluster,
@@ -73,7 +73,7 @@ def last_failure(conn: sqlite3.Connection) -> StepError | None:
 def _as_step_error(step: str, e: Exception) -> StepError:
     if isinstance(e, StepError):
         return e
-    if isinstance(e, ConfigError):
+    if isinstance(e, XDigestError):  # config, X API and other errors with a cause and fix
         return StepError(step, e.cause, e.fix)
     if isinstance(e, NotImplementedError):
         return StepError(step, str(e), "use `xdigest run --dry-run` until that milestone is built")

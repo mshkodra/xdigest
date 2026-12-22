@@ -6,20 +6,19 @@ import argparse
 import sys
 from dataclasses import replace
 from datetime import UTC, datetime
+from pathlib import Path
 
-from xdigest import accounts, fixtures, messages, services
+from xdigest import accounts, fixtures, handles, messages, services, spend
 from xdigest.config import Models, load_dotenv, load_settings
 from xdigest.db import connect, db_path, migrate, parse_iso
 from xdigest.errors import ConfigError, XDigestError
+from xdigest.pipeline import budget, fetch
 from xdigest.pipeline.context import RunContext
 from xdigest.pipeline.runner import execute, last_failure
 
 # Subcommands whose logic lands in a later milestone (system overview section 11).
 LATER = {
-    "fetch": "M1",
-    "spend": "M1",
-    "resolve-handles": "M1",
-    "seed-following": "M1",
+    "seed-following": "M4",
     "score": "M2",
     "digest": "M2",
     "inbox": "M3",
@@ -36,9 +35,15 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command in LATER:
             return _later(args.command)
-        return {"init-db": _init_db, "run": _run, "report-failure": _report_failure}[args.command](
-            args
-        )
+        handler = {
+            "init-db": _init_db,
+            "run": _run,
+            "fetch": _fetch,
+            "spend": _spend,
+            "resolve-handles": _resolve_handles,
+            "report-failure": _report_failure,
+        }[args.command]
+        return handler(args)
     except XDigestError as e:
         print(str(e), file=sys.stderr)
         return 1
@@ -115,6 +120,67 @@ def _run(args: argparse.Namespace) -> int:
         f"{ctx.stats['posts_read']} posts read.",
         file=sys.stderr,
     )
+    return 0
+
+
+def _open_db():
+    conn = connect(db_path())
+    migrate(conn)
+    return conn
+
+
+def _fetch(args: argparse.Namespace) -> int:
+    """Budget guard, then the API lane. Real X API; posts nothing."""
+    settings = load_settings()
+    conn = _open_db()
+    ctx = RunContext(conn, settings, services.real(deliver=False), datetime.now(UTC))
+    try:
+        execute(ctx, [("budget", budget.run), ("fetch", fetch.run)], kind="fetch")
+        cost = conn.execute(
+            "SELECT COALESCE(SUM(cost_usd), 0) FROM spend_ledger WHERE run_id = ?", (ctx.run_id,)
+        ).fetchone()[0]
+    finally:
+        conn.close()
+    st = ctx.stats
+    line = (
+        f"Fetched {st['posts_read']} posts from {st['accounts_fetched']} accounts "
+        f"({st['accounts_truncated']} truncated). Cost: {cost:.3f} USD. "
+        f"Budget level {ctx.degrade_level}."
+    )
+    for key in ("fetch_skipped", "rate_limited_until"):
+        if st.get(key):
+            line += f" Note: {key.replace('_', ' ')}: {st[key]}."
+    print(line)
+    return 0
+
+
+def _spend(args: argparse.Namespace) -> int:
+    settings = load_settings()
+    conn = _open_db()
+    try:
+        print(spend.report(conn, settings, datetime.now(UTC)))
+    finally:
+        conn.close()
+    return 0
+
+
+def _resolve_handles(args: argparse.Namespace) -> int:
+    path = Path(args.file)
+    if not path.exists():
+        raise ConfigError(args.file, "was not found", "create it with one X handle per line")
+    settings = load_settings()
+    conn = _open_db()
+    try:
+        result = handles.resolve_and_add(
+            conn,
+            settings,
+            services.real(deliver=False).source,
+            path.read_text(),
+            datetime.now(UTC),
+        )
+    finally:
+        conn.close()
+    print(result.summary())
     return 0
 
 

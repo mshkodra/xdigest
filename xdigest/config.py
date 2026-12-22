@@ -52,6 +52,20 @@ class FetchCfg:
     probation_cap: int
     run_post_cap: int
     first_fetch_lookback_hours: int
+    quiet_accounts_once_a_day: bool
+
+
+@dataclass
+class BudgetGuard:
+    """Degrade-level triggers from section 9, as ratios of the X API budget."""
+
+    level1_projected_ratio: float
+    level2_projected_ratio: float
+    level3_projected_ratio: float
+    level4_mtd_ratio: float
+    level5_mtd_ratio: float
+    level2_probation_cap: int
+    level3_core_cap: int
 
 
 @dataclass
@@ -124,6 +138,7 @@ class Settings:
     threads: ThreadsCfg
     list: ListCfg
     budget_usd: Budget
+    budget_guard: BudgetGuard
     prices: Prices
     models: Models
 

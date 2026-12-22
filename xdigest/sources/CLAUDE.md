@@ -16,3 +16,4 @@ Data sources behind `PostSource` (X API lane) and `SweepSource` (xAI `x_search` 
 - Exclude replies and retweets at fetch time; keep quotes. No `expansions` by default (billing undocumented).
 - Sweep items with no cited post URL are dropped here, before they reach `posts`.
 - Protocol signatures are a contract: add fields, never remove them.
+- HTTP goes through `xdigest/http.py`'s `Transport`. Tests pass `RecordedTransport` (in `fake.py`) with JSON from `tests/fixtures/x_api/`, which use the documented v2 shape and invented accounts. Never commit real post text: the repo is public.

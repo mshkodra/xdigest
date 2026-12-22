@@ -1,0 +1,9 @@
+{
+  "data": [
+    {"id": "201", "name": "Ada (ML research)", "username": "ada_ml"},
+    {"id": "202", "name": "Kat (systems)", "username": "Kernel_Kat"}
+  ],
+  "errors": [
+    {"value": "no_such_user_zz", "detail": "Could not find user with usernames: [no_such_user_zz].", "title": "Not Found Error", "resource_type": "user", "parameter": "usernames", "resource_id": "no_such_user_zz", "type": "https://api.x.com/2/problems/resource-not-found"}
+  ]
+}
