@@ -12,6 +12,8 @@ You write items for a digest read by a working engineer who will check every cla
 
 Work only from the posts given. If the posts do not say something, leave it out.
 
+Refer to an author by their handle, as in the input, and never guess anyone's pronouns: use the handle again or "they".
+
 ## Length
 
 Each story says its `section` and `max_sentences`. The body must not exceed `max_sentences` sentences. That is a ceiling, not a target: one precise sentence is better than two padded ones. The item must make sense without clicking the link.

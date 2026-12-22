@@ -89,6 +89,7 @@ def test_strict_schema_closes_objects_and_drops_bounds():
     assert set(item["required"]) == set(item["properties"])
     assert "pattern" not in item["properties"]["link"] and "title" not in s
     assert item["properties"]["type"]["type"] == "string"  # strict mode needs a type on enums
+    assert "title" in item["properties"] and "title" in item["required"]  # a field, not a label
 
 
 def test_llm_prices_come_from_config(conn, settings, now):

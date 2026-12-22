@@ -117,6 +117,8 @@ def strict_schema(schema: Any) -> Any:
     if not isinstance(schema, dict):
         return schema
     out = {k: strict_schema(v) for k, v in schema.items() if k not in _UNSUPPORTED}
+    if isinstance(schema.get("properties"), dict):  # field names, not keywords: keep every one
+        out["properties"] = {k: strict_schema(v) for k, v in schema["properties"].items()}
     if "enum" in out and "type" not in out:
         out["type"] = "string"
     if out.get("type") == "object" and "properties" in out:
