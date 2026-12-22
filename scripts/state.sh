@@ -6,6 +6,7 @@
 #
 #   scripts/state.sh pull   # restore data/xdigest.db (or create it on the first run)
 #   scripts/state.sh push   # encrypt and force-push, only if the database changed
+#   scripts/state.sh seed   # once, at go-live: upload the local database as the first state
 set -euo pipefail
 
 DB=data/xdigest.db
@@ -35,6 +36,15 @@ pull() {
   digest > "$MARK"  # push refuses to run unless pull succeeded
 }
 
+seed() {  # go-live: upload a local database as the first state; never overwrites one
+  if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+    die seed "the $BRANCH branch already exists" "use pull and push; seed is only for the first copy"
+  fi
+  [ -f "$DB" ] || die seed "$DB is missing" "run xdigest init-db and resolve-handles first"
+  python3 -c "import sqlite3; c = sqlite3.connect('$DB'); c.execute('PRAGMA wal_checkpoint(TRUNCATE)'); c.close()"
+  upload
+}
+
 push() {
   [ -f "$MARK" ] || { echo "State not saved: pull did not succeed in this job." >&2; exit 0; }
   [ -f "$DB" ] || { echo "State not saved: $DB is missing." >&2; exit 0; }
@@ -43,6 +53,10 @@ push() {
     echo "State unchanged; nothing pushed."
     return
   fi
+  upload
+}
+
+upload() {
   tmp="$(mktemp)"
   crypt -salt -in "$DB" -out "$tmp"
   blob="$(git hash-object -w "$tmp")"
@@ -58,5 +72,6 @@ push() {
 case "${1:-}" in
   pull) pull ;;
   push) push ;;
+  seed) seed ;;
   *) echo "Usage: scripts/state.sh pull|push" >&2; exit 2 ;;
 esac
