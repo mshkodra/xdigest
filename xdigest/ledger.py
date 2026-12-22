@@ -51,6 +51,8 @@ def record_llm(
 ) -> None:
     """Token rows at the per-model prices in `prices.llm`. Unknown prices are recorded at 0."""
     price = settings.prices.llm.get(model) or {}
+    per_in = float(price.get("input_per_mtok", 0.0)) / 1e6
+    per_out = float(price.get("output_per_mtok", 0.0)) / 1e6
     meta = {"model": model}
     record(
         conn,
@@ -59,7 +61,7 @@ def record_llm(
         provider=provider,
         kind="tokens_in",
         units=usage.input_tokens,
-        unit_cost=float(price.get("input", 0.0)),
+        unit_cost=per_in,
         meta=meta,
     )
     record(
@@ -69,7 +71,7 @@ def record_llm(
         provider=provider,
         kind="tokens_out",
         units=usage.output_tokens,
-        unit_cost=float(price.get("output", 0.0)),
+        unit_cost=per_out,
         meta=meta,
     )
 

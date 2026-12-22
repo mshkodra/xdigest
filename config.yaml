@@ -53,8 +53,16 @@ prices:
   x_user_read: 0.010
   x_owned_read: 0.001
   xai_x_search_call: 0.005
-  llm: {}        # per-model input and output prices, set by the owner
+  llm:            # USD per million tokens; checked 2026-12-22 against Anthropic's price table
+    claude-haiku-5-5: {input_per_mtok: 0.10, output_per_mtok: 0.50}
+    claude-sonnet-5-5: {input_per_mtok: 2.00, output_per_mtok: 10.00}
+    claude-opus-5-5: {input_per_mtok: 4.00, output_per_mtok: 20.00}
 models:
   scorer: ${SCORER_MODEL}
   writer: ${WRITER_MODEL}
   sweep: ${XAI_MODEL}
+llm:
+  max_tokens: 16000
+  scorer_effort: low       # low | medium | high | xhigh | max
+  writer_effort: medium
+  fallbacks_for: [claude-opus-5-5, claude-sonnet-5-5, claude-fable-5-2]  # server-side refusal fallback

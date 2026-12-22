@@ -127,6 +127,14 @@ class Models:
 
 
 @dataclass
+class LlmOptions:
+    max_tokens: int
+    scorer_effort: str
+    writer_effort: str
+    fallbacks_for: list[str]  # models that get server-side refusal fallbacks
+
+
+@dataclass
 class Settings:
     schedule: Schedule
     digest: DigestCfg
@@ -141,6 +149,7 @@ class Settings:
     budget_guard: BudgetGuard
     prices: Prices
     models: Models
+    llm: LlmOptions
 
     @property
     def tz(self) -> ZoneInfo:

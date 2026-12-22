@@ -9,7 +9,7 @@ from xdigest.cli import main
 @pytest.fixture
 def fake_x(monkeypatch):
     fakes = services.fakes()
-    monkeypatch.setattr(services, "real", lambda deliver: fakes)
+    monkeypatch.setattr(services, "real", lambda **kw: fakes)
     return fakes
 
 

@@ -47,7 +47,9 @@ def fakes(directory: Path | None = None, notifier: Notifier | None = None) -> Se
     )
 
 
-def real(*, deliver: bool) -> Services:
+def real(*, deliver: bool, settings=None) -> Services:
+    """`settings` is needed only for the LLM client's options."""
+
     def x_api():
         from xdigest.sources.x_api import XApiSource
 
@@ -61,7 +63,9 @@ def real(*, deliver: bool) -> Services:
     def llm():
         from xdigest.llm.providers import ProviderLLMClient
 
-        return ProviderLLMClient(require_env("LLM_API_KEY"))
+        if settings is None:
+            raise AssertionError("services.real needs settings to build the LLM client")
+        return ProviderLLMClient(require_env("LLM_API_KEY"), settings.llm)
 
     def discord():
         from xdigest.notify.discord import DiscordRestNotifier

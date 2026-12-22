@@ -110,7 +110,12 @@ def _run(args: argparse.Namespace) -> int:
         return _dry_run(settings)
     conn = connect(db_path())
     migrate(conn)
-    ctx = RunContext(conn, settings, services.real(deliver=not args.no_deliver), datetime.now(UTC))
+    ctx = RunContext(
+        conn,
+        settings,
+        services.real(deliver=not args.no_deliver, settings=settings),
+        datetime.now(UTC),
+    )
     try:
         execute(ctx)
     finally:
@@ -133,7 +138,9 @@ def _fetch(args: argparse.Namespace) -> int:
     """Budget guard, then the API lane. Real X API; posts nothing."""
     settings = load_settings()
     conn = _open_db()
-    ctx = RunContext(conn, settings, services.real(deliver=False), datetime.now(UTC))
+    ctx = RunContext(
+        conn, settings, services.real(deliver=False, settings=settings), datetime.now(UTC)
+    )
     try:
         execute(ctx, [("budget", budget.run), ("fetch", fetch.run)], kind="fetch")
         cost = conn.execute(
@@ -174,7 +181,7 @@ def _resolve_handles(args: argparse.Namespace) -> int:
         result = handles.resolve_and_add(
             conn,
             settings,
-            services.real(deliver=False).source,
+            services.real(deliver=False, settings=settings).source,
             path.read_text(),
             datetime.now(UTC),
         )

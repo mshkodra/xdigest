@@ -1,0 +1,4 @@
+{"id": "msg_fixture_1", "type": "message", "role": "assistant", "model": "claude-haiku-5-5",
+ "content": [{"type": "text", "text": "{\"scores\": [{\"post_id\": \"9002\", \"relevance\": 9, \"category\": \"research\", \"story_key\": \"arxiv:2612.04512\", \"primary_url\": \"https://arxiv.org/abs/2612.04512\", \"reason\": \"new result with numbers\"}]}"}],
+ "stop_reason": "end_turn", "stop_sequence": null,
+ "usage": {"input_tokens": 1200, "output_tokens": 80, "cache_read_input_tokens": 3000, "cache_creation_input_tokens": 0}}
