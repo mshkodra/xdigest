@@ -1,6 +1,8 @@
 """Group scored posts into stories, rank them and assign sections (section 7.4).
 
-1. Posts created in the last `rank.window_hours`, grouped by story_key.
+1. Posts created in the last `rank.window_hours`, grouped into stories: same story_key, the
+   same author's thread, or a post quoting or replying to another post in the window (or to
+   the post another story's key points at). A release and the reactions to it are one story.
 2. Story score = max(relevance) + author_bonus * ln(distinct authors).
 3. Eligible at max relevance >= digest.low_min_relevance, unless delivered in the last
    `rank.repeat_window_days` without its distinct authors having at least doubled since.
@@ -11,12 +13,14 @@
 
 from __future__ import annotations
 
+import json
 import math
 from collections import defaultdict
 from datetime import timedelta
 
 from xdigest.db import iso
 from xdigest.pipeline.context import RunContext, SelectedStory
+from xdigest.storykey import x_post_id
 
 TRACKED = ("core", "probation", "grok")
 ORDER = {"important": 0, "medium": 1, "low": 2}
@@ -26,12 +30,12 @@ def run(ctx: RunContext) -> None:
     since = iso(ctx.now - timedelta(hours=ctx.settings.rank.window_hours))
     rows = ctx.conn.execute(
         "SELECT s.post_id, s.relevance, s.story_key, s.primary_url, p.author_id, p.run_id, "
-        "p.conversation_id, "
+        "p.conversation_id, p.refs, "
         "a.tier FROM scores s JOIN posts p ON p.post_id = s.post_id "
         "LEFT JOIN accounts a ON a.user_id = p.author_id WHERE p.created_at >= ?",
         (since,),
     ).fetchall()
-    keys = _thread_keys(ctx, rows)
+    keys = _group_keys(ctx, rows)
     groups: dict[str, list] = defaultdict(list)
     for r in rows:
         groups[keys.get(r["post_id"], r["story_key"])].append(r)
@@ -125,20 +129,52 @@ def _upsert_story(ctx: RunContext, key: str, primary: str | None, post_ids: list
     return story_id
 
 
-def _thread_keys(ctx: RunContext, rows) -> dict[str, str]:
-    """One story per author per conversation: a thread is one story even when the scorer
-    gave its posts different keys. The key of the best post wins, a URL key over a topic
-    slug on ties. The chosen key is written back to `scores` so later runs agree."""
-    threads: dict[tuple, list] = defaultdict(list)
+def _group_keys(ctx: RunContext, rows) -> dict[str, str]:
+    """post_id -> the key of its story, for posts whose story spans more than one key.
+
+    Union-find over posts. The group's key is the best one: a link outside X, then a link to
+    an X post, then a topic slug, higher relevance first within a kind. Written back to
+    `scores` so later runs group the same way."""
+    by_id = {r["post_id"]: r for r in rows}
+    parent = {pid: pid for pid in by_id}
+
+    def find(x: str) -> str:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def union(a: str, b: str) -> None:
+        parent[find(a)] = find(b)
+
+    first: dict[tuple, str] = {}
     for r in rows:
-        if r["conversation_id"]:
-            threads[(r["author_id"], r["conversation_id"])].append(r)
+        targets = [ref["id"] for ref in json.loads(r["refs"] or "[]")]
+        pointed = x_post_id(r["story_key"])
+        if pointed:
+            targets.append(pointed)
+        if r["conversation_id"] and r["conversation_id"] != r["post_id"]:
+            targets.append(r["conversation_id"])
+        for link in [
+            ("key", r["story_key"]),
+            ("thread", r["author_id"], r["conversation_id"]),
+            *[("post", t) for t in targets],
+        ]:
+            if link[-1] is None:
+                continue
+            if link[0] == "post" and link[1] in by_id:
+                union(r["post_id"], link[1])
+            first.setdefault(link, r["post_id"])
+            union(r["post_id"], first[link])
+
+    groups: dict[str, list] = defaultdict(list)
+    for r in rows:
+        groups[find(r["post_id"])].append(r)
     out: dict[str, str] = {}
-    for posts in threads.values():
-        keys = {p["story_key"] for p in posts}
-        if len(keys) < 2:
+    for posts in groups.values():
+        if len({p["story_key"] for p in posts}) < 2:
             continue
-        best = max(posts, key=lambda p: (p["relevance"], not p["story_key"].startswith("topic:")))
+        best = max(posts, key=lambda p: (_kind(p["story_key"]), p["relevance"]))
         for p in posts:
             out[p["post_id"]] = best["story_key"]
             ctx.conn.execute(
@@ -146,3 +182,9 @@ def _thread_keys(ctx: RunContext, rows) -> dict[str, str]:
                 (best["story_key"], p["post_id"]),
             )
     return out
+
+
+def _kind(key: str) -> int:
+    if key.startswith("topic:"):
+        return 0
+    return 1 if x_post_id(key) else 2

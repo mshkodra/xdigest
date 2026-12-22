@@ -15,8 +15,10 @@ import jsonschema
 from xdigest.errors import ConfigError
 from xdigest.llm.providers import LLMRefusal
 from xdigest.models import WrittenItem
-from xdigest.pipeline.context import RunContext, SelectedStory, post_url, read_text
+from xdigest.pipeline.context import RunContext, SelectedStory, read_text
 from xdigest.pipeline.write_checks import fallback, problems
+from xdigest.pipeline.write_payload import max_sentences, story_payload
+from xdigest.pipeline.write_reactions import kept_reactions
 
 TYPES = ["paper", "release", "repo", "post"]
 SECTION_RANK = {"important": 0, "medium": 1, "low": 2}
@@ -39,6 +41,17 @@ SCHEMA = {
                     "link": {"type": "string", "pattern": "^https?://"},
                     "why_it_matters": {"type": ["string", "null"]},
                     "merge_with": {"type": ["integer", "null"]},
+                    "reactions": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": ["post_id", "summary"],
+                            "properties": {
+                                "post_id": {"type": "string"},
+                                "summary": {"type": "string", "minLength": 1},
+                            },
+                        },
+                    },
                 },
             },
         }
@@ -59,7 +72,7 @@ def run(ctx: RunContext) -> None:
             "add WRITER_MODEL as a repository secret, or to .env for local runs",
         )
     system = read_text("prompts/writer.md")
-    stories = {s.story_id: _story_payload(ctx, s) for s in ctx.selected}
+    stories = {s.story_id: story_payload(ctx, s) for s in ctx.selected}
     important = [s for s in ctx.selected if s.section == "important"]
     rest = [s for s in ctx.selected if s.section != "important"]
     size = ctx.settings.digest.writer_batch_size
@@ -85,17 +98,13 @@ def run(ctx: RunContext) -> None:
 
     _apply_merges(ctx, results)
     limit = ctx.settings.digest.quote_chars
-    ctx.written = [
-        _written(s, results[s.story_id], stories[s.story_id]["posts"][0], limit)
-        for s in ctx.selected
-    ]
-
-
-def max_sentences(ctx: RunContext, section: str) -> int:
-    d = ctx.settings.digest
-    return {"important": d.important_max_sentences, "medium": d.medium_max_sentences}.get(
-        section, 1
-    )
+    ctx.written = []
+    for s in ctx.selected:
+        story, w = stories[s.story_id], results[s.story_id]
+        item = _written(s, w, story["posts"][0], limit)
+        item.takes = kept_reactions(w, story)
+        ctx.stats["reactions"] = ctx.stats.get("reactions", 0) + len(item.takes)
+        ctx.written.append(item)
 
 
 def _call(ctx: RunContext, model: str, system: str, stories: list[dict], note: str = "") -> dict:
@@ -174,54 +183,3 @@ def shorten(text: str, limit: int) -> str:
     if len(text) <= limit:
         return text
     return text[: limit - 1].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
-
-
-def _story_payload(ctx: RunContext, story: SelectedStory) -> dict:
-    """Lead post first (highest relevance, then earliest), then the rest in time order.
-
-    `role` tells the writer what each post is: `source` (scored, from the reader's accounts),
-    `thread` (the same author's other posts in the thread), `context` (a post someone is
-    quoting or answering, possibly by an account off the list)."""
-    marks = ",".join("?" * len(story.post_ids))
-    rows = ctx.conn.execute(
-        f"SELECT p.post_id, p.author_id, p.text, p.urls, p.refs, p.created_at, "
-        f"p.conversation_id, s.relevance, COALESCE(a.handle, p.author_handle) AS handle "
-        f"FROM posts p LEFT JOIN accounts a ON a.user_id = p.author_id "
-        f"LEFT JOIN scores s ON s.post_id = p.post_id WHERE p.post_id IN ({marks}) "
-        f"ORDER BY s.relevance IS NULL, s.relevance DESC, p.created_at, p.post_id",
-        story.post_ids,
-    ).fetchall()
-    rows = rows[:1] + sorted(rows[1:], key=lambda r: (r["created_at"], r["post_id"]))
-    sources = {r["author_id"] for r in rows if r["relevance"] is not None}
-    return {
-        "story_id": story.story_id,
-        "story_key": story.story_key,
-        "section": story.section,
-        "max_sentences": max_sentences(ctx, story.section),
-        "primary_url": story.primary_url,
-        "posts": [_post_payload(r, sources) for r in rows],
-    }
-
-
-def _post_payload(r, sources: set[str]) -> dict:
-    role = (
-        "source"
-        if r["relevance"] is not None
-        else "thread"
-        if r["author_id"] in sources
-        else "context"
-    )
-    out = {
-        "post_id": r["post_id"],
-        "role": role,
-        "author": r["handle"] or "unknown",
-        "posted_at": r["created_at"],
-        "text": r["text"],
-        "urls": json.loads(r["urls"]),
-        "url": post_url(r["handle"] or "i", r["post_id"]),
-    }
-    for ref in json.loads(r["refs"] or "[]"):
-        out["quotes" if ref["type"] == "quoted" else "replies_to"] = ref["id"]
-    if r["conversation_id"] and r["conversation_id"] != r["post_id"]:
-        out["in_thread"] = r["conversation_id"]
-    return out

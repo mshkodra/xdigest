@@ -165,3 +165,40 @@ def test_story_with_no_tracked_author_is_outside_list(run):
     post(run, "topic:bench", 9, "108")
     cluster.run(run)
     assert run.selected[0].outside_list and run.selected[0].n_accounts == 0
+
+
+def _refs(ctx, pid, quoted):
+    ctx.conn.execute(
+        "UPDATE posts SET refs = ? WHERE post_id = ?",
+        (f'[{{"type": "quoted", "id": "{quoted}"}}]', pid),
+    )
+
+
+def test_reaction_quoting_a_post_joins_its_story(run):
+    launch = post(run, "url:northwind.example/blog/atlas-2", 8, "101")
+    take = post(run, "topic:atlas-2-hands-on", 6, "102")
+    _refs(run, take, launch)
+    cluster.run(run)
+    (story,) = run.selected
+    assert story.story_key == "url:northwind.example/blog/atlas-2"
+    assert set(story.post_ids) == {launch, take} and story.n_accounts == 2
+
+
+def test_reactions_to_the_same_outside_post_are_one_story(run):
+    a = post(run, "xpost:777", 7, "101")
+    b = post(run, "url:x.com/someone/status/777", 6, "102")  # older key form, same post
+    c = post(run, "topic:atlas-pricing-take", 6, "103")
+    _refs(run, c, "777")
+    cluster.run(run)
+    (story,) = run.selected
+    assert set(story.post_ids) == {a, b, c}
+    assert story.story_key in {"xpost:777", "url:x.com/someone/status/777"}
+    keys = {r[0] for r in run.conn.execute("SELECT DISTINCT story_key FROM scores")}
+    assert keys == {story.story_key}  # written back, so later runs agree
+
+
+def test_unrelated_posts_stay_apart(run):
+    post(run, "topic:alpha-release", 7, "101")
+    post(run, "topic:beta-release", 7, "102")
+    cluster.run(run)
+    assert len(run.selected) == 2

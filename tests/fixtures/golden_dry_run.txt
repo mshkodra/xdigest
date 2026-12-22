@@ -8,6 +8,10 @@ Digest · Fri 17:00 · 2 important, 2 medium, 2 low
 ┃ > **@ada_ml**
 ┃ > New paper: SparseRoute routes each query to 64 key blocks picked by a learned router. Attention FLOPs drop 3.1x at 128k tokens; LongBench drops 0.4 points vs dense attention on a 7B model. Thread below.
 ┃
+┃ **Reactions**
+┃ • **@gradient\_gus**: Asks whether the 3.1x holds above 7B, since only 7B results are shown. ([post](https://x.com/gradient_gus/status/9003))
+┃ • **@eval\_eli**: Notes the 0.4-point LongBench gap is the authors' own run, with no independent eval yet. ([post](https://x.com/eval_eli/status/9004))
+┃
 ┃ [Source](https://arxiv.org/abs/2612.04512) · [View thread](https://x.com/ada_ml/status/9002)
 ┃ Important · paper · 3 of your accounts
 👍 👎
@@ -29,6 +33,9 @@ Digest · Fri 17:00 · 2 important, 2 medium, 2 low
 ┃
 ┃ > **@kernel_kat**
 ┃ > fastq 1.0 is out: Rust job queue on Postgres. Their benchmark: 48k jobs/s on one node, up from 12k in 0.9.
+┃
+┃ **Reactions**
+┃ • **@infra\_ivy**: Trying it this week; points out the 48k jobs/s figure is the project's own benchmark. ([post](https://x.com/infra_ivy/status/9007))
 ┃
 ┃ [Source](https://github.com/example-org/fastq) · [View post](https://x.com/kernel_kat/status/9006)
 ┃ Medium · repo

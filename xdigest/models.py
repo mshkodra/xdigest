@@ -70,6 +70,15 @@ class Message:
 
 
 @dataclass
+class Take:
+    """One other person's reaction to a story, shown under the item."""
+
+    handle: str
+    text: str
+    url: str
+
+
+@dataclass
 class WrittenItem:
     """A story after the writer: what one digest item says."""
 
@@ -87,6 +96,7 @@ class WrittenItem:
     quote_handle: str | None = None  # the lead post, shown quoted under the summary
     quote_text: str | None = None
     quote_url: str | None = None
+    takes: list[Take] = field(default_factory=list)
 
 
 @dataclass

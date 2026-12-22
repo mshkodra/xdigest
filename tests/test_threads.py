@@ -123,11 +123,11 @@ def test_context_respects_the_cap_and_remembers_missing_posts(ctx, settings):
 
 
 def test_writer_sees_roles_in_time_order(ctx):
-    from xdigest.pipeline import write
+    from xdigest.pipeline import write_payload
 
     story = _context_story(ctx)
     threads.run(ctx)
-    posts = write._story_payload(ctx, story)["posts"]
+    posts = write_payload.story_payload(ctx, story)["posts"]
     assert posts[0]["role"] == "source" and posts[0]["post_id"] == "9006"
     roles = {p["post_id"]: p["role"] for p in posts}
     assert roles["9030"] == "context" and roles["9029"] == "context"

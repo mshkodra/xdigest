@@ -24,11 +24,16 @@ def item_card(item: WrittenItem) -> dict:
     parts = [item.body]
     if item.why_it_matters:
         parts.append(f"**Why it matters:** {item.why_it_matters}")
-    quote = _quote(item)
-    links = _links(item)
-    description = "\n\n".join([*parts, quote, links] if quote else [*parts, links])
-    if len(description) > DESCRIPTION_LIMIT:  # the quote is the only part that may go
-        description = "\n\n".join([*parts, links])
+    quote, links, takes = _quote(item), _links(item), list(item.takes)
+    while True:  # over the limit: drop reactions from the end, then the quote; never the summary
+        extra = [x for x in (quote, _takes(takes)) if x]
+        description = "\n\n".join([*parts, *extra, links])
+        if len(description) <= DESCRIPTION_LIMIT or not (takes or quote):
+            break
+        if takes:
+            takes.pop()
+        else:
+            quote = None
     footer = [item.section.capitalize(), item.type]
     if item.outside_list:
         footer.append("outside your list")
@@ -41,6 +46,14 @@ def item_card(item: WrittenItem) -> dict:
         "color": COLORS[item.section],
         "footer": {"text": " · ".join(footer)},
     }
+
+
+def _takes(takes) -> str | None:
+    """Other people's reactions, one line each, linked to their post."""
+    if not takes:
+        return None
+    lines = [f"• **@{escape(t.handle)}**: {escape(t.text)} ([post]({t.url}))" for t in takes]
+    return "**Reactions**\n" + "\n".join(lines)
 
 
 def low_cards(items: list[WrittenItem]) -> list[dict]:

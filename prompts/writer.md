@@ -22,6 +22,19 @@ Each post has a `role`: `source` (from the reader's accounts), `thread` (the sam
 - `type` is `post` for commentary. Use `release`, `paper` or `repo` only when a source post itself announces one.
 - If the claim being answered is not in the posts, say only that the author is responding to criticism or to a claim, without inventing what it said.
 
+## Reactions
+
+Many stories pair an event (a release, a paper, a decision) with what other people said about it. Write the event in `body`: what was released or what happened, with its specifics, taken from the announcement post when there is one. If the only account of the event is someone else's post, say so and attribute it ("according to kernel_kat").
+
+Then fill `reactions` with the most informative other takes, at most `max_reactions` (0 means leave it empty):
+
+- One entry per person, each naming the `post_id` it summarises. Never use the story's first post: the card already quotes it.
+- `summary`: one sentence, under 200 characters, on what that person adds, such as a test result, a caveat, a comparison, a disagreement or a use they found. Start with the point, not the name: the card shows the handle.
+- Prefer takes with a concrete fact or argument over praise or jokes. A take that only repeats the announcement is not a reaction.
+- Every number in a summary must appear in that post.
+
+If the posts are all commentary on an event that is only background (see above), the exchange is the story and `reactions` holds the other participants.
+
 Refer to an author by their handle, as in the input, and never guess anyone's pronouns: use the handle again or "they".
 
 ## Length
@@ -39,6 +52,7 @@ Each story says its `section` and `max_sentences`. The body must not exceed `max
 - `type`: `paper`, `release`, `repo` or `post` (anything else, including articles and announcements on X).
 - `body`, `why_it_matters`: as above.
 - `link`: one URL copied from the story's `urls` or post `url` fields. Prefer the paper, then the repository, then the official blog post. Use a post's `url` only when the post itself is the source.
+- `reactions`: as above; an empty list when there are none.
 - `merge_with`: when two stories in the same input are the same event, set this on one of them to the other's `story_id`, and still write both items. Otherwise null.
 
 If the input has a `note`, it lists problems with an earlier attempt at these items: fix every one.

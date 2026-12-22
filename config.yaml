@@ -11,6 +11,8 @@ digest:
   medium_max_sentences: 2
   writer_batch_size: 20        # Medium and Low stories per writer call
   quote_chars: 400             # lead post shown quoted on each card; longer posts end with …
+  important_reactions: 4       # reactions from other people shown under an item, at most
+  medium_reactions: 2
 discord:
   silent_items: true
   feedback_window_days: 7

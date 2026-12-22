@@ -11,6 +11,16 @@ _ARXIV = re.compile(r"(\d{4}\.\d{4,5})(?:v\d+)?")
 _TRACKING = re.compile(r"^(utm_.*|ref|ref_src|s|t|si|fbclid|gclid|mc_[a-z]+)$")
 _X_HOSTS = {"x.com", "twitter.com", "mobile.twitter.com"}
 _SLUG = re.compile(r"[^a-z0-9]+")
+_X_STATUS = re.compile(r"/status(?:es)?/(\d+)")
+_OLD_X_KEY = re.compile(r"^url:(?:mobile\.)?(?:x|twitter)\.com/.*?/status/(\d+)")
+
+
+def x_post_id(key: str) -> str | None:
+    """The post a story key points at: `xpost:<id>`, or an older `url:x.com/.../status/<id>`."""
+    if key.startswith("xpost:"):
+        return key.split(":", 1)[1]
+    m = _OLD_X_KEY.match(key)
+    return m.group(1) if m else None
 
 
 def normalize_url(url: str) -> str:
@@ -33,6 +43,10 @@ def key_for_url(url: str) -> str | None:
         m = _ARXIV.search("/".join(segments))
         if m:
             return f"arxiv:{m.group(1)}"
+    if host in _X_HOSTS:
+        m = _X_STATUS.search(parts.path)
+        if m:
+            return f"xpost:{m.group(1)}"
     if host == "github.com" and len(segments) >= 2:
         return f"github:{segments[0].lower()}/{segments[1].lower().removesuffix('.git')}"
     return f"url:{normalize_url(url)}"
