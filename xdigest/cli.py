@@ -34,6 +34,7 @@ def main(argv: list[str] | None = None) -> int:
             "fetch": commands.fetch,
             "spend": commands.spend,
             "resolve-handles": commands.resolve_handles,
+            "due": commands.due,
             "score": commands.score,
             "digest": commands.digest,
             "inbox": commands.inbox,
@@ -54,6 +55,7 @@ def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="xdigest", description="AI, SWE and ML digest from X.")
     sub = p.add_subparsers(dest="command", required=True, metavar="<command>")
     sub.add_parser("init-db", help="Create the database")
+    sub.add_parser("due", help="Is a scheduled digest due now? Exit 0 yes, 3 no")
     sub.add_parser("discord-check", help="Post one test message to the Discord channel")
     run = sub.add_parser("run", help="Whole pipeline, posts a digest")
     mode = run.add_mutually_exclusive_group()

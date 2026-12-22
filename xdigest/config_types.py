@@ -11,6 +11,7 @@ class Schedule:
     timezone: str
     runs: list[str]
     review_day: str
+    catch_up_hours: int
 
 
 @dataclass

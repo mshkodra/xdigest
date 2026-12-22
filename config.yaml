@@ -1,6 +1,7 @@
 schedule:
   timezone: America/Los_Angeles
   runs: ["07:00", "17:00"]
+  catch_up_hours: 4     # GitHub drops scheduled jobs; each slot is retried this long
   review_day: sunday
 digest:
   important_min_relevance: 8

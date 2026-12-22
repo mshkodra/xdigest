@@ -1,12 +1,14 @@
 name: run
 
-# 07:00 and 17:00 America/Los_Angeles in standard time (UTC-8). GitHub cron is UTC and ignores
-# daylight saving, so in summer these land at 08:00 and 18:00 unless the lines are edited.
-# Live since 2026-12-22. Comment out `schedule` to pause; a missed run is never replayed.
+# Digests at 07:00 and 17:00 America/Los_Angeles in standard time (UTC-8), so 15:00 and 01:00 UTC.
+# GitHub cron is UTC and ignores daylight saving: in summer, shift every hour below by -1.
+# GitHub drops and delays scheduled jobs, so each slot is attempted every 20 minutes for four
+# hours; `xdigest due` lets the first attempt run and the rest skip (schedule.catch_up_hours).
+# Off the hour on purpose: jobs at :00 are the most often dropped. A manual run always runs.
 on:
   schedule:
-    - cron: "0 15 * * *"
-    - cron: "0 1 * * *"
+    - cron: "7,27,47 15-18 * * *"
+    - cron: "7,27,47 1-4 * * *"
   workflow_dispatch:
 
 concurrency:
@@ -39,10 +41,20 @@ jobs:
       - run: pip install -e .
       - name: Restore state
         run: scripts/state.sh pull
+      - name: Check a digest is due
+        id: due
+        if: github.event_name == 'schedule'
+        run: |
+          set +e
+          xdigest due
+          code=$?
+          if [ "$code" = 3 ]; then echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          exit "$code"
       - name: Run pipeline
+        if: steps.due.outputs.go != 'false'
         run: xdigest run
       - name: Save state
-        if: always()
+        if: always() && steps.due.outputs.go != 'false'
         run: scripts/state.sh push
       - name: Report failure
         if: failure()

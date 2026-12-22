@@ -241,3 +241,20 @@ def sweep(args: argparse.Namespace) -> int:
         line = f"Sweep skipped: {st['sweep_skipped']}."
     print(line)
     return 0
+
+
+NOT_DUE = 3  # exit code: nothing to do, which the workflow treats as success
+
+
+def due(args: argparse.Namespace) -> int:
+    """Exit 0 if a scheduled digest should run now, NOT_DUE if not. Prints the reason."""
+    from xdigest import schedule
+
+    settings = load_settings()
+    conn = open_db()
+    try:
+        ok, why = schedule.due(conn, datetime.now(UTC), settings)
+    finally:
+        conn.close()
+    print(("Due: " if ok else "Not due: ") + why + ".")
+    return 0 if ok else NOT_DUE
