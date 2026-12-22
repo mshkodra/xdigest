@@ -43,10 +43,11 @@ Source files are capped at 300 lines. This is enforced by a PreToolUse hook (`.c
 ## Non-obvious patterns
 
 - One milestone per session; stop at its acceptance check and rewrite the top of `docs/STATUS.md`.
+- Migrations run with foreign keys off and a `foreign_key_check` before commit, so one can rebuild a table (see `0003`). `posts.author_id` is not a foreign key: search-lane posts can be by authors off the list (`author_handle` keeps who wrote them).
 - Never: call a real service from a test, scrape or write to X, open a Discord Gateway connection, hard-code model names/prices/caps/thresholds (they live in `config.yaml`).
 - Every billable call writes a `spend_ledger` row before the run continues.
 - The repo is public, so the `state` branch holds the DB encrypted with `XDIGEST_STATE_KEY` (deviation from section 4.1, which assumed a private repo).
-- Real clients are stubs raising `NotImplementedError` naming their milestone; the runner turns that into a cause-and-fix failure. `xdigest run --dry-run` uses fakes, an in-memory DB and the fixture clock in `tests/fixtures/meta.json`.
+- All real clients are built (X API, OpenAI, Discord REST, xAI). Each is tested against recorded fixtures or an in-memory fake server, never the network. `xdigest run --dry-run` uses fakes, an in-memory DB and the fixture clock in `tests/fixtures/meta.json`.
 - `tests/fixtures/golden_dry_run.txt` is the golden digest. Regenerate it with `xdigest run --dry-run > tests/fixtures/golden_dry_run.txt` only when a change to the output is intended.
 - Blocked or unsure: one question under "Needs you" in `docs/STATUS.md` with a default; take the cheaper, conservative option and keep going.
 
