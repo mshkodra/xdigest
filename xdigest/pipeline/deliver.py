@@ -14,6 +14,10 @@ SECTIONS = ("important", "medium", "low")
 def run(ctx: RunContext) -> None:
     digest = build(ctx)
     receipt = ctx.services.notifier.send_digest(digest)
+    if not ctx.services.records_delivery:
+        # A preview must not count as delivered, or repeat suppression would hide these stories.
+        ctx.stats["delivered"] = len(ctx.written)
+        return
     cur = ctx.conn.execute(
         "INSERT INTO digests (run_id, sent_at, header_message_id, posts_read, posts_filtered) "
         "VALUES (?, ?, ?, ?, ?)",

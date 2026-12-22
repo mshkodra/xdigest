@@ -24,6 +24,7 @@ class Services:
     sweep: SweepSource
     llm: LLMClient
     notifier: Notifier
+    records_delivery: bool = True  # False for --no-deliver: print, but record no digest
 
 
 class _Lazy:
@@ -83,6 +84,7 @@ def real(*, deliver: bool, settings=None) -> Services:
         sweep=_Lazy(xai),
         llm=_Lazy(llm),
         notifier=_Lazy(discord) if deliver else PrintNotifier(),
+        records_delivery=deliver,
     )
 
 

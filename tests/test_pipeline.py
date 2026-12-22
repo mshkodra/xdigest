@@ -92,3 +92,11 @@ def test_missing_secret_fails_the_step_that_needs_it(ctx):
         execute(ctx)
     assert e.value.step == "fetch"
     assert str(e.value).startswith("Run failed at fetch. Cause: X_BEARER_TOKEN is not set.")
+
+
+def test_no_deliver_preview_records_no_digest(ctx):
+    ctx.services.records_delivery = False
+    execute(ctx)
+    assert ctx.conn.execute("SELECT COUNT(*) FROM digests").fetchone()[0] == 0
+    assert ctx.conn.execute("SELECT COUNT(*) FROM digest_items").fetchone()[0] == 0
+    assert ctx.stats["delivered"] == len(ctx.written) > 0
