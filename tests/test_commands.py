@@ -60,3 +60,31 @@ def test_fetch_then_spend(fake_x, tmp_path, capsys):
 def test_fetch_on_empty_list_says_how_to_fix(fake_x, capsys):
     assert main(["fetch"]) == 1
     assert "resolve-handles" in capsys.readouterr().err
+
+
+def test_score_then_digest_print_without_posting(fake_x, tmp_path, capsys, monkeypatch):
+    from xdigest import db as dbmod
+
+    monkeypatch.setenv("SCORER_MODEL", "fake-scorer")
+    monkeypatch.setenv("WRITER_MODEL", "fake-writer")
+    f = tmp_path / "handles.txt"
+    f.write_text("ada_ml\ngradient_gus\neval_eli\nlab_ledger\n")
+    main(["resolve-handles", str(f)])
+    # Fixture posts are dated 2026-12-18; fetch with no lookback limit so they come in.
+    conn = dbmod.connect(dbmod.db_path())
+    conn.execute("UPDATE accounts SET since_id = '1'")
+    conn.commit()
+    conn.close()
+    main(["fetch"])
+    capsys.readouterr()
+
+    assert main(["score"]) == 0
+    assert capsys.readouterr().out.startswith("Scored ")
+
+    monkeypatch.setattr("xdigest.pipeline.cluster.iso", lambda dt: "2000-01-01T00:00:00Z")
+    assert main(["digest"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("Digest · ") and "SparseRoute" in out
+    assert "Digest printed: " in out and "Not posted." in out
+    conn = dbmod.connect(dbmod.db_path())
+    assert conn.execute("SELECT COUNT(*) FROM digests").fetchone()[0] == 0
