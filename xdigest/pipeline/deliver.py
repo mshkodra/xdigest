@@ -45,6 +45,9 @@ def run(ctx: RunContext) -> None:
                 item.body,
             ),
         )
+        ctx.conn.execute(  # the few-shot block shows liked items by title
+            "UPDATE stories SET title = ? WHERE story_id = ?", (item.title, item.story_id)
+        )
     ctx.conn.commit()
     ctx.stats["delivered"] = len(ctx.written)
 

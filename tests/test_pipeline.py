@@ -100,3 +100,14 @@ def test_no_deliver_preview_records_no_digest(ctx):
     assert ctx.conn.execute("SELECT COUNT(*) FROM digests").fetchone()[0] == 0
     assert ctx.conn.execute("SELECT COUNT(*) FROM digest_items").fetchone()[0] == 0
     assert ctx.stats["delivered"] == len(ctx.written) > 0
+
+
+def test_delivered_stories_keep_their_titles(ctx):
+    execute(ctx)
+    titles = {
+        r[0]
+        for r in ctx.conn.execute(
+            "SELECT s.title FROM digest_items di JOIN stories s USING (story_id)"
+        )
+    }
+    assert None not in titles and {i.title for i in ctx.written} == titles
