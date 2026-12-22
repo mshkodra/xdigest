@@ -1,10 +1,10 @@
 name: inbox
 
 # Hourly: apply Discord reactions and commands. A skipped run loses nothing.
-# Schedule is off until `xdigest inbox` is built in M3; uncomment then.
+# Live since 2026-12-22. GitHub may delay or skip scheduled runs under load.
 on:
-  # schedule:
-  #   - cron: "30 * * * *"
+  schedule:
+    - cron: "30 * * * *"
   workflow_dispatch:
 
 concurrency:
