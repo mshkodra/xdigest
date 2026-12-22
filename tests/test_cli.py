@@ -21,7 +21,8 @@ def test_dry_run_has_section_3_1_shape(capsys):
         r"Next: \w{3} \d\d:\d\d\. Spend: \d+\.\d\d of 46 USD\.",
         lines[-1],
     )
-    assert "Low" in lines and any(line.startswith("Why it matters: ") for line in lines)
+    assert "┃ **Low**" in lines
+    assert any(line.startswith("┃ **Why it matters:** ") for line in lines)
 
 
 def test_init_db_reports_result_first(capsys, tmp_path):

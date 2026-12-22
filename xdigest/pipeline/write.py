@@ -84,7 +84,11 @@ def run(ctx: RunContext) -> None:
         results[s.story_id] = item
 
     _apply_merges(ctx, results)
-    ctx.written = [_written(s, results[s.story_id]) for s in ctx.selected]
+    limit = ctx.settings.digest.quote_chars
+    ctx.written = [
+        _written(s, results[s.story_id], stories[s.story_id]["posts"][0], limit)
+        for s in ctx.selected
+    ]
 
 
 def max_sentences(ctx: RunContext, section: str) -> int:
@@ -144,7 +148,7 @@ def _apply_merges(ctx: RunContext, results: dict[int, dict]) -> None:
     ctx.selected = [s for s in ctx.selected if s.story_id in by_id]
 
 
-def _written(s: SelectedStory, w: dict) -> WrittenItem:
+def _written(s: SelectedStory, w: dict, lead: dict, limit: int) -> WrittenItem:
     important = s.section == "important"
     return WrittenItem(
         story_id=s.story_id,
@@ -158,7 +162,18 @@ def _written(s: SelectedStory, w: dict) -> WrittenItem:
         thread_link=s.thread_link if important else None,
         n_accounts=s.n_accounts,
         outside_list=s.outside_list,
+        quote_handle=lead["author"],
+        quote_text=shorten(lead["text"], limit),
+        quote_url=lead["url"],
     )
+
+
+def shorten(text: str, limit: int) -> str:
+    """At most `limit` characters, cut at a word boundary and marked with …"""
+    text = text.strip()
+    if len(text) <= limit:
+        return text
+    return text[: limit - 1].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
 
 
 def _story_payload(ctx: RunContext, story: SelectedStory) -> dict:

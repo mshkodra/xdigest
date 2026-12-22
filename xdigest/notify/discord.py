@@ -18,6 +18,7 @@ from xdigest.models import Command, DeliveryReceipt, Digest, Message, Reaction, 
 
 BASE = "https://discord.com/api/v10"
 SUPPRESS_NOTIFICATIONS = 1 << 12
+SUPPRESS_EMBEDS = 1 << 2
 PAGE = 100  # Discord's maximum `limit` for channel history
 WATCHED_EMOJI = FEEDBACK + PROPOSAL
 MAX_TRIES = 4
@@ -70,8 +71,13 @@ class DiscordRestNotifier:
 
     def post(self, message: Message) -> str:
         body: dict[str, Any] = {"content": message.text, "allowed_mentions": {"parse": []}}
-        if message.silent:
-            body["flags"] = SUPPRESS_NOTIFICATIONS
+        flags = SUPPRESS_NOTIFICATIONS if message.silent else 0
+        if message.embeds:
+            body["embeds"] = message.embeds
+        else:
+            flags |= SUPPRESS_EMBEDS  # no link previews under plain messages
+        if flags:
+            body["flags"] = flags
         sent = self._call("POST", f"/channels/{self.channel_id}/messages", body=body)
         for emoji in message.reactions:
             self.react(sent["id"], emoji)

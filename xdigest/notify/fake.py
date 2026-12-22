@@ -62,6 +62,15 @@ class FakeNotifier:
         pass
 
 
+def render_card(card: dict) -> str:
+    """A Discord embed as terminal text: a bar down the left, title with its link on top."""
+    lines = [f"**{card['title']}**" + (f" <{card['url']}>" if card.get("url") else "")]
+    lines += card.get("description", "").splitlines()
+    if card.get("footer"):
+        lines.append(card["footer"]["text"])
+    return "\n".join(f"┃ {line}".rstrip() for line in lines)
+
+
 class PrintNotifier(FakeNotifier):
     """Prints each message as it would appear in the channel, reactions on their own line."""
 
@@ -72,7 +81,10 @@ class PrintNotifier(FakeNotifier):
     def on_post(self, message: Message) -> None:
         if self.sent[:-1]:
             print(file=self.stream)
-        print(message.text, file=self.stream)
+        if message.text:
+            print(message.text, file=self.stream)
+        for card in message.embeds:
+            print(render_card(card), file=self.stream)
         if message.reactions:
             print(" ".join(message.reactions), file=self.stream)
 
@@ -105,11 +117,9 @@ class FakeDiscordServer:
             return Response(404, {}, {"message": "Unknown Channel", "code": 10003})
         rest = path[len(base) :]
         if method == "POST" and rest == "":
-            return Response(
-                200,
-                {},
-                self._add(self.BOT_ID, body["content"], bot=True, flags=body.get("flags", 0)),
-            )
+            msg = self._add(self.BOT_ID, body["content"], bot=True, flags=body.get("flags", 0))
+            msg["embeds"] = body.get("embeds", [])
+            return Response(200, {}, msg)
         if method == "PUT" and rest.endswith("/@me"):
             mid, emoji = rest.split("/")[1], unquote(rest.split("/")[3])
             self._react(mid, emoji, me=True)

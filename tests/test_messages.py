@@ -60,26 +60,53 @@ def test_header_is_the_only_notifying_digest_message():
     assert messages.important_item(item())[0].silent
 
 
-def test_title_line_marks_outside_list_and_account_count():
-    text = messages.important_item(item(outside_list=True, n_accounts=3))[0].text
-    assert text.splitlines()[0] == "**T** · paper · outside your list · 3 of your accounts"
+def _card(message):
+    (card,) = message.embeds
+    return card
 
 
-def test_long_important_item_is_split_not_cut():
+def test_card_footer_marks_outside_list_and_account_count():
+    card = _card(messages.important_item(item(outside_list=True, n_accounts=3))[0])
+    assert card["footer"]["text"] == "Important · paper · outside your list · 3 of your accounts"
+    assert card["title"] == "T" and card["url"].startswith("https://")
+
+
+def test_card_quotes_the_lead_post_with_links():
+    it = item(
+        quote_handle="ada_ml",
+        quote_text="New **paper**: 3.1x\n# not a heading",
+        quote_url="https://x.com/ada_ml/status/1",
+    )
+    desc = _card(messages.medium_item(it))["description"]
+    assert "> **@ada_ml**\n> New \\*\\*paper\\*\\*: 3.1x\n> \\# not a heading" in desc
+    assert desc.endswith(
+        "[Source](https://example.org/p) · [View post](https://x.com/ada_ml/status/1)"
+    )
+
+
+def test_long_item_drops_the_quote_never_the_summary():
     body = " ".join(f"Sentence {i} has detail." for i in range(150))
-    parts = messages.important_item(item(body=body))
-    assert len(parts) == 2
-    assert all(len(p.text) <= messages.DISCORD_LIMIT for p in parts)
-    joined = " ".join(p.text.replace("\n", " ") for p in parts)
-    assert all(f"Sentence {i} has detail." in joined for i in range(150))
-    assert parts[-1].reactions == ["👍", "👎"] and parts[0].reactions == []
+    it = item(
+        body=body, quote_handle="a", quote_text="q" * 900, quote_url="https://x.com/a/status/1"
+    )
+    desc = _card(messages.important_item(it)[0])["description"]
+    assert len(desc) <= 4096 and all(f"Sentence {i} has detail." in desc for i in range(150))
+    assert "> **@a**" not in desc
 
 
-def test_low_list_splits_across_messages():
+def test_low_list_splits_across_cards():
     items = [item("low", story_id=i, title=f"Title {i}", body="x" * 150) for i in range(30)]
     parts = messages.low_list(items)
-    assert len(parts) > 1 and parts[0].text.startswith("Low\n")
-    assert sum(p.text.count("\n- ") + p.text.startswith("- ") for p in parts) == 30
+    assert len(parts) > 1 and all(_card(p)["title"] == "Low" for p in parts)
+    assert sum(_card(p)["description"].count("• [Title ") for p in parts) == 30
+    assert all(p.reactions == [] for p in parts)
+
+
+def test_item_card_without_link_rejected():
+    msg = messages.medium_item(item())
+    msg.embeds[0]["url"] = ""
+    with pytest.raises(MessageError, match="no link"):
+        messages.check(msg)
 
 
 def test_failure_and_budget_formats():

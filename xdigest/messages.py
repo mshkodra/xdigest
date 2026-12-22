@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 from datetime import datetime
 
+from xdigest import cards
 from xdigest.errors import MessageError
 from xdigest.models import Message, WrittenItem
 
@@ -24,6 +25,9 @@ _LINK = re.compile(r"https?://\S+")
 
 def check(message: Message) -> Message:
     """Raise MessageError if `message` breaks a mechanical rule; return it otherwise."""
+    if message.embeds:
+        _check_embeds(message)
+        return message
     text = message.text
     if not text.strip():
         raise MessageError(f"{message.kind} message is empty")
@@ -45,6 +49,30 @@ def check(message: Message) -> Message:
     return message
 
 
+def _check_embeds(message: Message) -> None:
+    for card in message.embeds:
+        desc = card.get("description", "")
+        if not desc.strip():
+            raise MessageError(f"{message.kind} card is empty")
+        if len(card.get("title", "")) > cards.TITLE_LIMIT:
+            raise MessageError(f"{message.kind} card title is over {cards.TITLE_LIMIT} chars")
+        if len(desc) > cards.DESCRIPTION_LIMIT:
+            raise MessageError(
+                f"{message.kind} card is {len(desc)} chars, over {cards.DESCRIPTION_LIMIT}"
+            )
+        first = desc.strip().splitlines()[0]
+        if _GREETING.match(first):
+            raise MessageError(f"{message.kind} card opens with a greeting: {first!r}")
+        if message.kind == "item" and not str(card.get("url", "")).startswith("http"):
+            raise MessageError(f"item card has no link: {card.get('title')!r}")
+        if message.kind == "low":
+            for line in desc.splitlines():
+                if not re.search(r"\]\(https?://", line):
+                    raise MessageError(f"Low line has no link: {line!r}")
+    if sum(cards.size(c) for c in message.embeds) > cards.EMBED_TOTAL_LIMIT:
+        raise MessageError(f"{message.kind} cards pass {cards.EMBED_TOTAL_LIMIT} chars in all")
+
+
 # --- digest ---------------------------------------------------------------------------------
 
 
@@ -54,36 +82,17 @@ def header(when: datetime, important: int, medium: int, low: int) -> Message:
 
 
 def important_item(item: WrittenItem) -> list[Message]:
-    """Own message, up to 4 sentences plus why-it-matters. Split rather than cut if too long."""
-    lines = [_title_line(item), item.body]
-    if item.why_it_matters:
-        lines.append(f"Why it matters: {item.why_it_matters}")
-    lines.append(" · ".join(x for x in (item.link, item.thread_link) if x))
-    text = "\n".join(lines)
-    if len(text) <= DISCORD_LIMIT:
-        return [check(Message(text, "item", reactions=list(FEEDBACK)))]
-    parts = split_text(text, DISCORD_LIMIT)
-    out = [check(Message(p, "item_part")) for p in parts[:-1]]
-    out.append(check(Message(parts[-1], "item", reactions=list(FEEDBACK))))
-    return out
+    """One card: summary, why it matters, the lead post quoted, links. 👍 👎 on the card."""
+    return [check(Message("", "item", reactions=list(FEEDBACK), embeds=[cards.item_card(item)]))]
 
 
 def medium_item(item: WrittenItem) -> Message:
-    text = f"{_title_line(item)}\n{item.body} {item.link}"
-    return check(Message(text, "item", reactions=list(FEEDBACK)))
+    return check(Message("", "item", reactions=list(FEEDBACK), embeds=[cards.item_card(item)]))
 
 
 def low_list(items: list[WrittenItem]) -> list[Message]:
-    """One shared message titled 'Low', split across messages past the length limit."""
-    if not items:
-        return []
-    lines = [f"- {it.title}: {_clause(it.body)} {it.link}" for it in items]
-    chunks: list[list[str]] = [["Low"]]
-    for line in lines:
-        if len("\n".join([*chunks[-1], line])) > DISCORD_LIMIT:
-            chunks.append([])
-        chunks[-1].append(line)
-    return [check(Message("\n".join(c), "low")) for c in chunks]
+    """One grey card titled 'Low', more cards past Discord's length limit. No reactions."""
+    return [check(Message("", "low", embeds=[c])) for c in cards.low_cards(items)] if items else []
 
 
 def footer(
@@ -130,49 +139,6 @@ def proposal(decision: str, evidence: str) -> Message:
 
 
 # --- helpers --------------------------------------------------------------------------------
-
-
-def split_text(text: str, limit: int) -> list[str]:
-    """Split at line, then sentence, then word boundaries so each part fits. Never drops text."""
-    parts: list[str] = []
-    current: str | None = None
-    for sep, piece in _tokens(text, limit):
-        if current is not None and len(current) + len(sep) + len(piece) <= limit:
-            current += sep + piece
-            continue
-        if current is not None:
-            parts.append(current)
-        current = piece
-    if current is not None:
-        parts.append(current)
-    return parts
-
-
-def _tokens(text: str, limit: int) -> list[tuple[str, str]]:
-    """(separator, piece) pairs: lines, broken into sentences then words only when too long."""
-    out: list[tuple[str, str]] = []
-    for line in text.split("\n"):
-        pieces = [line]
-        if len(line) > limit:
-            pieces = []
-            for sentence in re.split(r"(?<=[.!?])\s+", line):
-                pieces += sentence.split(" ") if len(sentence) > limit else [sentence]
-        out.append(("\n", pieces[0]))
-        out += [(" ", p) for p in pieces[1:]]
-    return out
-
-
-def _title_line(item: WrittenItem) -> str:
-    parts = [f"**{item.title}**", item.type]
-    if item.outside_list:
-        parts.append("outside your list")
-    if item.section == "important" and item.n_accounts >= 2:
-        parts.append(f"{item.n_accounts} of your accounts")
-    return " · ".join(parts)
-
-
-def _clause(body: str) -> str:
-    return _strip_dot(body.strip().split("\n")[0]) + "."
 
 
 def _strip_dot(text: str) -> str:

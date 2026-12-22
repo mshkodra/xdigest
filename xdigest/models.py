@@ -65,6 +65,7 @@ class Message:
     kind: str  # header, item, item_part, low, footer, notice, reply, failure, budget, proposal
     silent: bool = True
     reactions: list[str] = field(default_factory=list)
+    embeds: list[dict] = field(default_factory=list)  # Discord embed objects (digest cards)
 
 
 @dataclass
@@ -82,6 +83,9 @@ class WrittenItem:
     thread_link: str | None = None
     n_accounts: int = 1
     outside_list: bool = False
+    quote_handle: str | None = None  # the lead post, shown quoted under the summary
+    quote_text: str | None = None
+    quote_url: str | None = None
 
 
 @dataclass

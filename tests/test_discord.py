@@ -4,7 +4,12 @@ import pytest
 
 from xdigest import messages
 from xdigest.models import Command, Digest, DigestEntry, Reaction, WrittenItem
-from xdigest.notify.discord import SUPPRESS_NOTIFICATIONS, DiscordError, DiscordRestNotifier
+from xdigest.notify.discord import (
+    SUPPRESS_EMBEDS,
+    SUPPRESS_NOTIFICATIONS,
+    DiscordError,
+    DiscordRestNotifier,
+)
 from xdigest.notify.fake import FakeDiscordServer
 
 
@@ -48,8 +53,10 @@ def test_only_the_header_notifies_and_items_get_feedback_reactions():
     client, server, sleeps = _client()
     receipt = client.send_digest(_digest())
     posts = [r for r in server.requests if r[0] == "POST"]
-    assert "flags" not in posts[0][3]  # header notifies
-    assert all(p[3]["flags"] == SUPPRESS_NOTIFICATIONS for p in posts[1:])
+    assert posts[0][3]["flags"] == SUPPRESS_EMBEDS  # header notifies; no link previews
+    items, footer = posts[1:-1], posts[-1]
+    assert all(p[3]["flags"] == SUPPRESS_NOTIFICATIONS and p[3]["embeds"] for p in items)
+    assert footer[3]["flags"] == SUPPRESS_NOTIFICATIONS | SUPPRESS_EMBEDS
     assert all(p[3]["allowed_mentions"] == {"parse": []} for p in posts)
     for mid in receipt.item_ids.values():
         assert [r["emoji"]["name"] for r in server.messages[mid]["reactions"]] == ["👍", "👎"]

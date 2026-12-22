@@ -22,6 +22,7 @@ class DigestCfg:
     important_max_sentences: int
     medium_max_sentences: int
     writer_batch_size: int
+    quote_chars: int
 
 
 @dataclass

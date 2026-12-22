@@ -95,7 +95,7 @@ def test_commands_apply_once_with_reply_and_check_mark(ctx, server, live):
     human = [i for i, m in server.messages.items() if not m["author"]["bot"]]
     assert kv_get(ctx.conn, inbox.DISCORD_CURSOR) == max(human, key=int)
     for m in server.messages.values():
-        if m["author"]["bot"]:
+        if m["author"]["bot"] and not m.get("embeds"):
             messages.check(
                 messages.Message(m["content"], "reply" if "You asked" in m["content"] else "text")
             )
