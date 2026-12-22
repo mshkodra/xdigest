@@ -55,14 +55,14 @@ prices:
   x_user_read: 0.010
   x_owned_read: 0.001
   xai_x_search_call: 0.005
-  llm: {}        # USD per million tokens for SCORER_MODEL and WRITER_MODEL, from OpenAI's
-                 # pricing page, e.g. {my-model: {input_per_mtok: 0.25, output_per_mtok: 2.00}}.
-                 # Real runs refuse to start until both models have a price here.
+  llm:            # USD per million tokens, standard tier; checked 2026-12-21 on OpenAI's pricing page
+    gpt-6-luna: {input_per_mtok: 0.10, output_per_mtok: 0.50}
+    gpt-6.2-sol: {input_per_mtok: 2.00, output_per_mtok: 10.00}
 models:
   scorer: ${SCORER_MODEL}
   writer: ${WRITER_MODEL}
   sweep: ${XAI_MODEL}
 llm:                       # OpenAI Responses API
   max_tokens: 16000          # max_output_tokens per call
-  scorer_effort: null        # reasoning effort (e.g. low, medium) for reasoning models; null omits it
-  writer_effort: null
+  scorer_effort: low         # reasoning effort; null omits it (for models without reasoning)
+  writer_effort: low         # gpt-6.2-sol rejects none
