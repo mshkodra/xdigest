@@ -50,12 +50,13 @@ def run(ctx: RunContext) -> None:
             if p.post_id == lead["post_id"]:
                 continue
             ctx.conn.execute(
-                "INSERT OR IGNORE INTO posts (post_id, author_id, created_at, text, lang, "
-                "conversation_id, is_quote, urls, mentions, metrics, lane, run_id, fetched_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'thread', ?, ?)",
+                "INSERT OR IGNORE INTO posts (post_id, author_id, author_handle, created_at, "
+                "text, lang, conversation_id, is_quote, urls, mentions, metrics, lane, run_id, "
+                "fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'thread', ?, ?)",
                 (
                     p.post_id,
                     lead["author_id"],
+                    lead["handle"],
                     p.created_at,
                     p.text,
                     p.lang,

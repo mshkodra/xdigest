@@ -165,8 +165,9 @@ def _story_payload(ctx: RunContext, story: SelectedStory) -> dict:
     """Posts lead first: highest relevance, then earliest. Thread posts follow in order."""
     marks = ",".join("?" * len(story.post_ids))
     rows = ctx.conn.execute(
-        f"SELECT p.post_id, p.text, p.urls, a.handle FROM posts p "
-        f"JOIN accounts a ON a.user_id = p.author_id "
+        f"SELECT p.post_id, p.text, p.urls, COALESCE(a.handle, p.author_handle) AS handle "
+        "FROM posts p "
+        f"LEFT JOIN accounts a ON a.user_id = p.author_id "
         f"LEFT JOIN scores s ON s.post_id = p.post_id WHERE p.post_id IN ({marks}) "
         f"ORDER BY s.relevance IS NULL, s.relevance DESC, p.created_at, p.post_id",
         story.post_ids,

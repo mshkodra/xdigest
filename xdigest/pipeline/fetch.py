@@ -125,12 +125,13 @@ def quoted_handle(urls: list[str]) -> str | None:
 
 def _store(ctx: RunContext, post: Post, author: str, on_list: set[str]) -> None:
     cur = ctx.conn.execute(
-        "INSERT OR IGNORE INTO posts (post_id, author_id, created_at, text, lang, "
-        "conversation_id, is_quote, urls, mentions, metrics, lane, run_id, fetched_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'api', ?, ?)",
+        "INSERT OR IGNORE INTO posts (post_id, author_id, author_handle, created_at, text, "
+        "lang, conversation_id, is_quote, urls, mentions, metrics, lane, run_id, fetched_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'api', ?, ?)",
         (
             post.post_id,
             post.author_id,
+            author,
             post.created_at,
             post.text,
             post.lang,

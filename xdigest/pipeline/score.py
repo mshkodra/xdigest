@@ -46,8 +46,9 @@ SCHEMA = {
 def run(ctx: RunContext) -> None:
     model = ctx.settings.models.scorer
     rows = ctx.conn.execute(
-        "SELECT p.post_id, p.text, p.urls, a.handle FROM posts p "
-        "JOIN accounts a ON a.user_id = p.author_id "
+        "SELECT p.post_id, p.text, p.urls, COALESCE(a.handle, p.author_handle) AS handle "
+        "FROM posts p "
+        "LEFT JOIN accounts a ON a.user_id = p.author_id "
         "LEFT JOIN scores s ON s.post_id = p.post_id "
         "WHERE s.post_id IS NULL AND p.lane != 'thread' ORDER BY p.post_id"
     ).fetchall()

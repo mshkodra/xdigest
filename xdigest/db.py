@@ -41,10 +41,21 @@ def migrate(conn: sqlite3.Connection, migrations_dir: Path = MIGRATIONS_DIR) -> 
         if file.stem in done:
             continue
         stamp = utcnow_iso()
-        conn.executescript(
-            f"BEGIN;\n{file.read_text()}\n"
-            f"INSERT INTO schema_migrations VALUES ('{file.stem}', '{stamp}');\nCOMMIT;"
-        )
+        # SQLite's table-rebuild procedure: foreign keys off around the transaction, then a
+        # check before commit, so a migration can recreate a table that others reference.
+        conn.execute("PRAGMA foreign_keys = OFF")
+        try:
+            conn.executescript(
+                f"BEGIN;\n{file.read_text()}\n"
+                f"INSERT INTO schema_migrations VALUES ('{file.stem}', '{stamp}');"
+            )
+            broken = conn.execute("PRAGMA foreign_key_check").fetchall()
+            if broken:
+                conn.rollback()
+                raise sqlite3.IntegrityError(f"{file.name} breaks foreign keys: {broken[:3]}")
+            conn.commit()
+        finally:
+            conn.execute("PRAGMA foreign_keys = ON")
         applied += 1
     return applied
 
