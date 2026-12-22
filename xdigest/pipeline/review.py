@@ -5,9 +5,17 @@
 
 from __future__ import annotations
 
-from xdigest import handles
-from xdigest.db import iso
+import json
+from datetime import date, timedelta
+
+from xdigest import handles, messages
+from xdigest.config import WEEKDAYS
+from xdigest.db import iso, kv_get, kv_set
+from xdigest.pipeline import proposals
 from xdigest.pipeline.context import RunContext
+
+LAST_REVIEW = "last_review_week"
+EXPIRE_DAYS = 7  # section 3.4: unanswered proposals expire after 7 days
 
 TIER_FOR = {"bench": "bench", "move_to_grok": "grok", "promote": "core"}
 
@@ -69,5 +77,68 @@ def _set_tier(ctx: RunContext, handle: str, tier: str, reason: str | None) -> No
     )
 
 
-def run(ctx: RunContext) -> None:
-    return None
+def run(ctx: RunContext, *, force: bool = False) -> None:
+    """First run on or after `schedule.review_day` each week (or any time with `force`)."""
+    week = _review_date(ctx)
+    last = kv_get(ctx.conn, LAST_REVIEW)
+    if not force and last is not None and last >= week.isoformat():
+        return
+    ctx.stats["proposals_expired"] = ctx.conn.execute(
+        "UPDATE review_proposals SET status = 'expired', decided_at = ? WHERE status = "
+        "'pending' AND created_at < ?",
+        (iso(ctx.now), iso(ctx.now - timedelta(days=EXPIRE_DAYS))),
+    ).rowcount
+    ctx.conn.execute(
+        "UPDATE candidates SET status = 'new' WHERE status = 'proposed' AND "
+        "handle NOT IN (SELECT handle FROM review_proposals WHERE status = "
+        "'pending')"
+    )
+    ctx.stats["candidates_added"] = proposals.note_referenced(ctx)
+    chosen = proposals.choose(ctx)
+    for prop in chosen:
+        ctx.conn.execute(
+            "INSERT INTO review_proposals (created_at, action, handle, replaces_handle, "
+            "evidence, status) VALUES (?, ?, ?, ?, ?, 'pending')",
+            (
+                iso(ctx.now),
+                prop.action,
+                prop.handle,
+                prop.replaces_handle,
+                json.dumps({"decision": prop.decision, "evidence": prop.evidence}),
+            ),
+        )
+        if prop.action == "add":
+            ctx.conn.execute(
+                "UPDATE candidates SET status = 'proposed', last_proposed_at = ? "
+                "WHERE handle = ? COLLATE NOCASE",
+                (iso(ctx.now), prop.handle),
+            )
+    kv_set(ctx.conn, LAST_REVIEW, week.isoformat())
+    ctx.conn.commit()
+    ctx.stats["proposals_posted"] = _post_unsent(ctx)
+    ctx.stats["review_week"] = week.isoformat()
+
+
+def _post_unsent(ctx: RunContext) -> int:
+    """Post pending proposals that have no message yet (new ones, or a failed earlier post)."""
+    n = 0
+    for pid, ev in ctx.conn.execute(
+        "SELECT proposal_id, evidence FROM review_proposals WHERE status = 'pending' AND "
+        "message_id IS NULL ORDER BY proposal_id"
+    ).fetchall():
+        ev = json.loads(ev)
+        msg = messages.proposal(ev["decision"], ev["evidence"])
+        mid = ctx.services.notifier.send_text(msg.text, reactions=msg.reactions, silent=True)
+        ctx.conn.execute(
+            "UPDATE review_proposals SET message_id = ? WHERE proposal_id = ?", (mid, pid)
+        )
+        ctx.conn.commit()
+        n += 1
+    return n
+
+
+def _review_date(ctx: RunContext) -> date:
+    """The most recent `review_day` on or before today, local time."""
+    today = ctx.now.astimezone(ctx.settings.tz).date()
+    target = WEEKDAYS.index(ctx.settings.schedule.review_day)
+    return today - timedelta(days=(today.weekday() - target) % 7)

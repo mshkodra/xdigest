@@ -122,6 +122,13 @@ def command_reply(result: str, command: str, sent_at: datetime, body: list[str] 
     return check(Message("\n".join(lines), "reply"))
 
 
+def proposal(decision: str, evidence: str) -> Message:
+    """Line 1 the decision as a question, line 2 one line of evidence with numbers."""
+    if not decision.endswith("?"):
+        raise MessageError(f"proposal decision is not a question: {decision!r}")
+    return check(Message(f"{decision}\n{evidence}", "proposal", reactions=list(PROPOSAL)))
+
+
 # --- helpers --------------------------------------------------------------------------------
 
 
