@@ -9,6 +9,10 @@ You score posts from X for one reader. The reader's profile follows this prompt.
 - **4 to 5:** on topic but minor. Small updates, narrow tools, follow-up commentary that adds a fact.
 - **0 to 3:** noise for this reader. Off-topic posts, hiring posts, personal updates, jokes, engagement bait, and opinions with no new fact.
 
+**Commentary is not the news.** A post reacting to, rebutting or quoting someone else's claim (`quotes` or `in_thread` is set, or the text argues with an article, a post or "this claim") is commentary. Its category is `opinion` unless it reports a new fact itself, and it is scored on what it adds. A rebuttal with specific technical points can still score 5 to 7; restating that something happened does not make it a release.
+
+**A thread is one story.** Posts with the same `in_thread` value by the same author are one thread: give them all the same `story_key`, named for what the thread is about (for example `topic:northwind-compiler-slowdown-claims`), and score each for what it adds to that story.
+
 Score the information in the post, not the author's fame or the post's engagement. A post that only links to something gets the score of what it links to, if the post says enough to judge it. If the post does not say enough to judge it, score what the post itself shows.
 
 ## Fields

@@ -26,13 +26,15 @@ def run(ctx: RunContext) -> None:
     since = iso(ctx.now - timedelta(hours=ctx.settings.rank.window_hours))
     rows = ctx.conn.execute(
         "SELECT s.post_id, s.relevance, s.story_key, s.primary_url, p.author_id, p.run_id, "
+        "p.conversation_id, "
         "a.tier FROM scores s JOIN posts p ON p.post_id = s.post_id "
         "LEFT JOIN accounts a ON a.user_id = p.author_id WHERE p.created_at >= ?",
         (since,),
     ).fetchall()
+    keys = _thread_keys(ctx, rows)
     groups: dict[str, list] = defaultdict(list)
     for r in rows:
-        groups[r["story_key"]].append(r)
+        groups[keys.get(r["post_id"], r["story_key"])].append(r)
 
     d, rank = ctx.settings.digest, ctx.settings.rank
     candidates: list[SelectedStory] = []
@@ -121,3 +123,26 @@ def _upsert_story(ctx: RunContext, key: str, primary: str | None, post_ids: list
         [(story_id, pid) for pid in post_ids],
     )
     return story_id
+
+
+def _thread_keys(ctx: RunContext, rows) -> dict[str, str]:
+    """One story per author per conversation: a thread is one story even when the scorer
+    gave its posts different keys. The key of the best post wins, a URL key over a topic
+    slug on ties. The chosen key is written back to `scores` so later runs agree."""
+    threads: dict[tuple, list] = defaultdict(list)
+    for r in rows:
+        if r["conversation_id"]:
+            threads[(r["author_id"], r["conversation_id"])].append(r)
+    out: dict[str, str] = {}
+    for posts in threads.values():
+        keys = {p["story_key"] for p in posts}
+        if len(keys) < 2:
+            continue
+        best = max(posts, key=lambda p: (p["relevance"], not p["story_key"].startswith("topic:")))
+        for p in posts:
+            out[p["post_id"]] = best["story_key"]
+            ctx.conn.execute(
+                "UPDATE scores SET story_key = ? WHERE post_id = ?",
+                (best["story_key"], p["post_id"]),
+            )
+    return out

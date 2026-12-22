@@ -46,7 +46,8 @@ SCHEMA = {
 def run(ctx: RunContext) -> None:
     model = ctx.settings.models.scorer
     rows = ctx.conn.execute(
-        "SELECT p.post_id, p.text, p.urls, COALESCE(a.handle, p.author_handle) AS handle "
+        "SELECT p.post_id, p.text, p.urls, p.refs, p.is_quote, p.conversation_id, "
+        "COALESCE(a.handle, p.author_handle) AS handle "
         "FROM posts p "
         "LEFT JOIN accounts a ON a.user_id = p.author_id "
         "LEFT JOIN scores s ON s.post_id = p.post_id "
@@ -81,17 +82,7 @@ RETRY_DIVISOR = 4  # dropped posts are retried once, in batches a quarter of the
 
 def _score_batch(ctx: RunContext, model: str, system: str, batch: list, *, final: bool) -> list:
     """Score `batch`; return the posts the model left out. On the final try, store those at 0."""
-    payload = {
-        "posts": [
-            {
-                "post_id": r["post_id"],
-                "author": r["handle"],
-                "text": r["text"],
-                "urls": json.loads(r["urls"]),
-            }
-            for r in batch
-        ]
-    }
+    payload = {"posts": [_post(r) for r in batch]}
     by_id: dict[str, dict] = {}
     reason = "scorer_dropped"
     try:
@@ -142,3 +133,20 @@ def _score_batch(ctx: RunContext, model: str, system: str, batch: list, *, final
         ctx.stats["scored"] += 1
     ctx.conn.commit()
     return [] if final else missing
+
+
+def _post(r) -> dict:
+    """What the scorer sees of a post: its text and links, plus what it quotes or answers."""
+    out = {
+        "post_id": r["post_id"],
+        "author": r["handle"],
+        "text": r["text"],
+        "urls": json.loads(r["urls"]),
+    }
+    for ref in json.loads(r["refs"] or "[]"):
+        out["quotes" if ref["type"] == "quoted" else "replies_to"] = ref["id"]
+    if r["is_quote"] and "quotes" not in out:
+        out["quotes"] = True
+    if r["conversation_id"] and r["conversation_id"] != r["post_id"]:
+        out["in_thread"] = r["conversation_id"]
+    return out

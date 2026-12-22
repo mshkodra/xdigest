@@ -24,6 +24,7 @@ class Post:
     urls: list[str] = field(default_factory=list)
     mentions: list[str] = field(default_factory=list)
     metrics: dict | None = None
+    refs: list[dict] = field(default_factory=list)  # [{"type": "quoted"|"replied_to", "id"}]
 
 
 @dataclass

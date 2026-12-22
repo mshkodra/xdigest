@@ -1,0 +1,35 @@
+{
+ "data": [
+  {
+   "id": "1870000000000000050",
+   "author_id": "2244994945",
+   "created_at": "2026-12-18T10:00:00.000Z",
+   "conversation_id": "1870000000000000050",
+   "lang": "en",
+   "text": "A long article claims Northwind's new compiler slows ML training on purpose.",
+   "entities": {
+    "urls": [
+     {
+      "url": "https://t.co/a",
+      "expanded_url": "https://news.example/compiler-claims"
+     }
+    ]
+   },
+   "referenced_tweets": [
+    {
+     "type": "quoted",
+     "id": "1870000000000000049"
+    }
+   ]
+  }
+ ],
+ "includes": {
+  "users": [
+   {
+    "id": "2244994945",
+    "username": "critic_cam",
+    "name": "Critic Cam"
+   }
+  ]
+ }
+}

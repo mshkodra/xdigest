@@ -35,6 +35,7 @@ rank:
 threads:
   max_threads: 5
   max_posts_per_thread: 15
+  max_context_posts: 20     # thread heads and quoted / replied-to posts looked up per run
 list:
   max_active: 80
   probation_days: 14

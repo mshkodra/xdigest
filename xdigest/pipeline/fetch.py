@@ -11,10 +11,10 @@ Two once-a-day rules, both judged by the account's ledger rows since local midni
 
 from __future__ import annotations
 
-import json
 import re
 from datetime import datetime, timedelta
 
+from xdigest import posts
 from xdigest.db import iso, kv_get, kv_set
 from xdigest.errors import StepError
 from xdigest.models import Post
@@ -118,33 +118,16 @@ def quoted_handle(urls: list[str]) -> str | None:
     """The quoted post's author, from its expanded URL (expansions stay off)."""
     for url in urls:
         m = _STATUS_URL.match(url)
-        if m:
+        if m and m.group(1).lower() != "i":  # x.com/i/status/<id> names no account
             return m.group(1)
     return None
 
 
 def _store(ctx: RunContext, post: Post, author: str, on_list: set[str]) -> None:
-    cur = ctx.conn.execute(
-        "INSERT OR IGNORE INTO posts (post_id, author_id, author_handle, created_at, text, "
-        "lang, conversation_id, is_quote, urls, mentions, metrics, lane, run_id, fetched_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'api', ?, ?)",
-        (
-            post.post_id,
-            post.author_id,
-            author,
-            post.created_at,
-            post.text,
-            post.lang,
-            post.conversation_id,
-            int(post.is_quote),
-            json.dumps(post.urls),
-            json.dumps(post.mentions),
-            json.dumps(post.metrics) if post.metrics else None,
-            ctx.run_id,
-            iso(ctx.now),
-        ),
+    new = posts.insert(
+        ctx.conn, post, author_handle=author, lane="api", run_id=ctx.run_id, fetched_at=iso(ctx.now)
     )
-    if cur.rowcount == 0:
+    if not new:
         return  # already stored by an earlier run; its refs exist too
     refs = [(h, "mention") for h in post.mentions]
     quoted = quoted_handle(post.urls) if post.is_quote else None

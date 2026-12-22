@@ -78,6 +78,7 @@ class Rank:
 class ThreadsCfg:
     max_threads: int
     max_posts_per_thread: int
+    max_context_posts: int
 
 
 @dataclass

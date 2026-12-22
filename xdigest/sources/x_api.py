@@ -88,6 +88,22 @@ class XApiSource:
         truncated = "next_token" in (body.get("meta") or {})
         return FetchResult(posts[:limit], billed_units=len(posts), truncated=truncated)
 
+    def fetch_posts(self, post_ids: list[str]) -> FetchResult:
+        """Posts by id with their authors' handles, 100 per call. Billed as post plus user reads."""
+        posts, authors = [], {}
+        params = {
+            "tweet.fields": TWEET_FIELDS + ",author_id",
+            "expansions": "author_id",
+            "user.fields": "username",
+        }
+        for i in range(0, len(post_ids), USERS_PER_LOOKUP):
+            body = self._get("/tweets", {**params, "ids": ",".join(post_ids[i : i + 100])})
+            posts += [parse_post(t, t.get("author_id", "")) for t in body.get("data", [])]
+            authors.update(
+                {u["id"]: u["username"] for u in (body.get("includes") or {}).get("users", [])}
+            )
+        return FetchResult(posts, billed_units=len(posts), truncated=False, authors=authors)
+
     def fetch_post(self, post_id: str) -> FetchResult:
         """One post with its author's handle. Billed as one post read and one user read."""
         params = {
@@ -181,4 +197,9 @@ def parse_post(t: dict, author_id: str) -> Post:
         urls=urls,
         mentions=mentions,
         metrics=t.get("public_metrics"),
+        refs=[
+            {"type": r["type"], "id": r["id"]}
+            for r in refs
+            if r.get("type") in ("quoted", "replied_to") and r.get("id")
+        ],
     )
