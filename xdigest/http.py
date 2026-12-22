@@ -1,4 +1,4 @@
-"""Minimal HTTP GET behind a Transport protocol, so tests swap in recorded responses."""
+"""Minimal HTTP client behind a Transport protocol, so tests swap in recorded responses."""
 
 from __future__ import annotations
 
@@ -21,6 +21,12 @@ class Transport(Protocol):
     def get(self, url: str, *, params: dict, headers: dict) -> Response: ...
 
 
+class RequestTransport(Protocol):
+    def request(
+        self, method: str, url: str, *, params: dict | None, headers: dict, body: Any = None
+    ) -> Response: ...
+
+
 class UrllibTransport:
     """Real network access. Raises OSError (URLError) when the host cannot be reached."""
 
@@ -28,9 +34,19 @@ class UrllibTransport:
         self.timeout = timeout
 
     def get(self, url: str, *, params: dict, headers: dict) -> Response:
+        return self.request("GET", url, params=params, headers=headers)
+
+    def request(
+        self, method: str, url: str, *, params: dict | None, headers: dict, body: Any = None
+    ) -> Response:
         full = f"{url}?{urlencode(params)}" if params else url
+        data = None
+        if body is not None:
+            data = json.dumps(body).encode()
+            headers = {**headers, "Content-Type": "application/json"}
+        req = Request(full, data=data, headers=headers, method=method)
         try:
-            with urlopen(Request(full, headers=headers), timeout=self.timeout) as resp:
+            with urlopen(req, timeout=self.timeout) as resp:
                 return Response(resp.status, _lower(resp.headers), _json(resp.read()))
         except HTTPError as e:
             return Response(e.code, _lower(e.headers), _json(e.read()))

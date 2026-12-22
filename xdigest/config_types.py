@@ -28,6 +28,8 @@ class DigestCfg:
 class DiscordCfg:
     silent_items: bool
     feedback_window_days: int
+    reaction_pause_seconds: float
+    history_pages: int
 
 
 @dataclass

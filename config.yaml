@@ -13,6 +13,8 @@ digest:
 discord:
   silent_items: true
   feedback_window_days: 7
+  reaction_pause_seconds: 0.3   # between reaction calls, on top of rate-limit headers
+  history_pages: 10             # 100 messages each, read per inbox run
 storage:
   prune_post_text_after_days: 90
 fetch:

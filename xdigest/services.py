@@ -73,10 +73,17 @@ def real(*, deliver: bool, settings=None) -> Services:
     def discord():
         from xdigest.notify.discord import DiscordRestNotifier
 
+        opts = {}
+        if settings is not None:
+            opts = {
+                "reaction_pause": settings.discord.reaction_pause_seconds,
+                "max_history_pages": settings.discord.history_pages,
+            }
         return DiscordRestNotifier(
             require_env("DISCORD_BOT_TOKEN"),
             require_env("DISCORD_CHANNEL_ID"),
             require_env("DISCORD_OWNER_ID"),
+            **opts,
         )
 
     return Services(
