@@ -47,6 +47,7 @@ Source files are capped at 300 lines. This is enforced by a PreToolUse hook (`.c
 - Never: call a real service from a test, scrape or write to X, open a Discord Gateway connection, hard-code model names/prices/caps/thresholds (they live in `config.yaml`).
 - Every billable call writes a `spend_ledger` row before the run continues.
 - The repo is public, so the `state` branch holds the DB encrypted with `XDIGEST_STATE_KEY` (deviation from section 4.1, which assumed a private repo).
+- Live since 2026-12-22: the `state` branch is the source of truth. Before any local real-data command, run `scripts/state.sh pull` (key from `.env`); push back only if the change must persist, and never while a scheduled job may be running.
 - All real clients are built (X API, OpenAI, Discord REST, xAI). Each is tested against recorded fixtures or an in-memory fake server, never the network. `xdigest run --dry-run` uses fakes, an in-memory DB and the fixture clock in `tests/fixtures/meta.json`.
 - `tests/fixtures/golden_dry_run.txt` is the golden digest. Regenerate it with `xdigest run --dry-run > tests/fixtures/golden_dry_run.txt` only when a change to the output is intended.
 - Blocked or unsure: one question under "Needs you" in `docs/STATUS.md` with a default; take the cheaper, conservative option and keep going.
