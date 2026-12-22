@@ -18,6 +18,7 @@ from xdigest.pipeline import fetch as fetch_step
 from xdigest.pipeline import inbox as inbox_step
 from xdigest.pipeline import review as review_step
 from xdigest.pipeline import score as score_step
+from xdigest.pipeline import sweep as sweep_step
 from xdigest.pipeline.context import RunContext
 from xdigest.pipeline.runner import execute
 
@@ -216,4 +217,27 @@ def miss(args: argparse.Namespace) -> int:
     finally:
         conn.close()
     print("\n".join([result, *body]))
+    return 0
+
+
+def sweep(args: argparse.Namespace) -> int:
+    """Search lane only: handle sweeps and, if due today, the discovery sweep. Posts nothing."""
+    settings = load_settings()
+    conn = open_db()
+    ctx = RunContext(
+        conn, settings, services.real(deliver=False, settings=settings), datetime.now(UTC)
+    )
+    try:
+        execute(ctx, [("sweep", sweep_step.run)], kind="sweep")
+        cost = _run_cost(conn, ctx.run_id)
+    finally:
+        conn.close()
+    st = ctx.stats
+    line = (
+        f"Swept {st['sweep_items']} new posts ({st['sweep_discarded_tracked']} from tracked "
+        f"authors discarded). Cost: {cost:.4f} USD."
+    )
+    if st.get("sweep_skipped"):
+        line = f"Sweep skipped: {st['sweep_skipped']}."
+    print(line)
     return 0

@@ -107,7 +107,8 @@ class Prices:
     x_post_read: float
     x_user_read: float
     x_owned_read: float
-    xai_x_search_call: float
+    xai_post_fetched: float
+    xai_user_fetched: float
     llm: dict  # model name -> {"input": USD per token, "output": USD per token}
 
 
@@ -116,6 +117,14 @@ class Models:
     scorer: str
     writer: str
     sweep: str
+
+
+@dataclass
+class SweepCfg:
+    handles_per_call: int
+    discovery_per_day: int
+    max_turns: int
+    lookback_days: int
 
 
 @dataclass
@@ -140,6 +149,7 @@ class Settings:
     budget_guard: BudgetGuard
     prices: Prices
     models: Models
+    sweep: SweepCfg
     llm: LlmOptions
 
     @property

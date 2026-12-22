@@ -1,0 +1,28 @@
+{
+ "id": "resp_x2",
+ "object": "response",
+ "status": "completed",
+ "model": "grok-4.3",
+ "output": [
+  {
+   "type": "message",
+   "role": "assistant",
+   "content": [
+    {
+     "type": "output_text",
+     "text": "[{\"post_url\": \"https://x.com/tokens_tom/status/123\", \"author_handle\": \"tokens_tom\", \"text\": \"Recalled from memory.\"}]",
+     "annotations": []
+    }
+   ]
+  }
+ ],
+ "citations": [],
+ "usage": {
+  "input_tokens": 3000,
+  "output_tokens": 50,
+  "server_side_tool_usage_details": {
+   "x_search_calls": 1,
+   "x_posts_fetched": 0
+  }
+ }
+}

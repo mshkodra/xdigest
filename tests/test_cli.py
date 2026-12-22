@@ -1,8 +1,6 @@
 import re
 
-import pytest
-
-from xdigest.cli import LATER, main
+from xdigest.cli import main
 from xdigest.db import REPO_ROOT
 
 GOLDEN = REPO_ROOT / "tests" / "fixtures" / "golden_dry_run.txt"
@@ -31,17 +29,6 @@ def test_init_db_reports_result_first(capsys, tmp_path):
     assert capsys.readouterr().out.startswith("Database ready at ")
     assert main(["init-db"]) == 0
     assert "Applied 0 new" in capsys.readouterr().out
-
-
-@pytest.mark.parametrize("command", sorted(LATER))
-def test_later_commands_say_which_milestone(command, capsys):
-    argv = {
-        "resolve-handles": ["handles.txt"],
-        "seed-following": ["--out", "f.csv"],
-        "miss": ["https://x.com/a/status/1"],
-    }.get(command, [])
-    assert main([command, *argv]) == 2
-    assert f"arrives in milestone {LATER[command]}" in capsys.readouterr().err
 
 
 def test_seed_following_says_what_to_do_instead(capsys):

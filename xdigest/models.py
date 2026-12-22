@@ -38,7 +38,8 @@ class FetchResult:
 class SweepItem:
     post_url: str  # required; items with no cited post URL are dropped
     author_handle: str
-    summary: str
+    summary: str  # the post's text as the search model reports it
+    created_at: str | None = None
 
 
 @dataclass
@@ -46,6 +47,8 @@ class Usage:
     input_tokens: int = 0
     output_tokens: int = 0
     tool_calls: int = 0
+    x_posts_fetched: int = 0  # xAI x_search bills per post and per profile fetched
+    x_users_fetched: int = 0
 
 
 @dataclass

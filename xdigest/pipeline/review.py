@@ -93,7 +93,7 @@ def run(ctx: RunContext, *, force: bool = False) -> None:
         "handle NOT IN (SELECT handle FROM review_proposals WHERE status = "
         "'pending')"
     )
-    ctx.stats["candidates_added"] = proposals.note_referenced(ctx)
+    ctx.stats["candidates_added"] = proposals.note_referenced(ctx) + proposals.note_swept(ctx)
     chosen = proposals.choose(ctx)
     for prop in chosen:
         ctx.conn.execute(

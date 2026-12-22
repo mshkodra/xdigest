@@ -1,0 +1,48 @@
+{
+ "id": "resp_x1",
+ "object": "response",
+ "status": "completed",
+ "model": "grok-4.3",
+ "output": [
+  {
+   "type": "custom_tool_call",
+   "call_id": "xs_1",
+   "name": "x_keyword_search"
+  },
+  {
+   "type": "message",
+   "role": "assistant",
+   "status": "completed",
+   "content": [
+    {
+     "type": "output_text",
+     "text": "```json\n[{\"post_url\": \"https://x.com/someone_new/status/9100\", \"author_handle\": \"someone_new\", \"created_at\": \"2026-12-18T20:00:00Z\", \"text\": \"Open-weights 3B coder model beats our 7B baseline on HumanEval+ by 4.1 points. https://example.org/coder-3b\"}, {\"post_url\": \"https://x.com/ada_ml/status/9101\", \"author_handle\": \"ada_ml\", \"created_at\": \"2026-12-18T19:00:00Z\", \"text\": \"A tracked author's post, found by discovery.\"}, {\"post_url\": \"https://x.com/memory_mo/status/9102\", \"author_handle\": \"memory_mo\", \"text\": \"An item the model wrote with no cited source.\"}]\n```",
+     "annotations": [
+      {
+       "type": "url_citation",
+       "url": "https://x.com/i/status/9100",
+       "start_index": 0,
+       "end_index": 1,
+       "title": "1"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "citations": [
+  "https://x.com/i/status/9101",
+  "https://x.com/i/status/9100"
+ ],
+ "usage": {
+  "input_tokens": 12000,
+  "output_tokens": 400,
+  "total_tokens": 12400,
+  "num_server_side_tools_used": 2,
+  "server_side_tool_usage_details": {
+   "x_search_calls": 2,
+   "x_posts_fetched": 30,
+   "x_users_fetched": 0
+  }
+ }
+}

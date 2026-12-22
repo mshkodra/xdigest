@@ -19,7 +19,10 @@ def server():
 
 @pytest.fixture
 def live(ctx, server):
-    """A delivered digest in the fake channel; returns the item message ids."""
+    """A delivered digest in the fake channel; returns the item message ids. No sweep."""
+    from dataclasses import replace
+
+    ctx.settings = replace(ctx.settings, models=replace(ctx.settings.models, sweep=""))
     ctx.services.notifier = DiscordRestNotifier(
         "tok", server.channel_id, server.owner_id, transport=server, sleep=lambda s: None
     )

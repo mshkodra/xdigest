@@ -27,6 +27,7 @@ from xdigest.config_types import (  # noqa: F401  re-exported for callers
     ScoreCfg,
     Settings,
     Storage,
+    SweepCfg,
     ThreadsCfg,
 )
 from xdigest.errors import ConfigError

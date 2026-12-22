@@ -13,6 +13,7 @@ from xdigest.list_stats import WINDOW_DAYS, AccountStats, stats
 from xdigest.pipeline.context import RunContext
 
 ACTIVE = ("core", "probation")
+SWEEPS_FOR_CANDIDATE = 2  # section 8, rule 1
 
 
 @dataclass
@@ -36,6 +37,23 @@ def note_referenced(ctx: RunContext) -> int:
     )
     cool = ctx.settings.list.bench_cooldown_days
     return sum(candidates.note(ctx.conn, h, "refs", ctx.now, cool) == "added" for h, _ in rows)
+
+
+def note_swept(ctx: RunContext) -> int:
+    """Rule 1: off-list authors seen in 2+ discovery sweeps (runs) with a 👍 on one of them."""
+    since = iso(ctx.now - timedelta(days=WINDOW_DAYS))
+    rows = ctx.conn.execute(
+        "SELECT p.author_handle FROM posts p LEFT JOIN accounts a ON a.user_id = p.author_id "
+        "WHERE p.lane = 'grok' AND a.user_id IS NULL AND p.fetched_at >= ? "
+        "GROUP BY lower(p.author_handle) HAVING COUNT(DISTINCT p.run_id) >= ? AND EXISTS ("
+        "  SELECT 1 FROM posts q JOIN story_posts sp ON sp.post_id = q.post_id "
+        "  JOIN digest_items di ON di.story_id = sp.story_id "
+        "  JOIN feedback f ON f.item_id = di.item_id AND f.value = 1 "
+        "  WHERE lower(q.author_handle) = lower(p.author_handle))",
+        (since, SWEEPS_FOR_CANDIDATE),
+    )
+    cool = ctx.settings.list.bench_cooldown_days
+    return sum(candidates.note(ctx.conn, h, "sweep", ctx.now, cool) == "added" for (h,) in rows)
 
 
 def choose(ctx: RunContext) -> list[Proposal]:
@@ -90,6 +108,8 @@ def _add_candidates(ctx: RunContext, pending: set[str]) -> list[tuple[str, str]]
                 f"Referenced by {refs[0]} of your accounts in {WINDOW_DAYS} days "
                 f"({refs[1] or 0} quotes, {refs[2] or 0} mentions)."
             )
+        if "sweep" in sources:
+            parts.append("Found by discovery sweeps, and you marked one of their posts 👍.")
         if "missed" in sources:
             n = ctx.conn.execute(
                 "SELECT COUNT(*) FROM misses WHERE diagnosis = 'author_not_tracked' AND url LIKE ?",

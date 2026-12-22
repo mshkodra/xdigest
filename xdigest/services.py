@@ -60,7 +60,13 @@ def real(*, deliver: bool, settings=None) -> Services:
     def xai():
         from xdigest.sources.grok import XaiSweepSource
 
-        return XaiSweepSource(require_env("XAI_API_KEY"), os.environ.get("XAI_MODEL", ""))
+        opts = {}
+        if settings is not None:
+            from xdigest.pipeline.context import read_text
+
+            prompt = read_text("prompts/sweep.md").replace("{{profile}}", read_text("profile.md"))
+            opts = {"instructions": prompt, "max_turns": settings.sweep.max_turns}
+        return XaiSweepSource(require_env("XAI_API_KEY"), os.environ.get("XAI_MODEL", ""), **opts)
 
     def llm():
         from xdigest.llm.providers import ProviderLLMClient

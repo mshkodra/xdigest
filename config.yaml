@@ -56,14 +56,21 @@ prices:
   x_post_read: 0.005
   x_user_read: 0.010
   x_owned_read: 0.001
-  xai_x_search_call: 0.005
+  xai_post_fetched: 0.005       # x_search bills per post fetched (5 USD per 1,000), 2026-12-21
+  xai_user_fetched: 0.010       # and per user profile fetched (10 USD per 1,000)
   llm:            # USD per million tokens, standard tier; checked 2026-12-21 on OpenAI's pricing page
     gpt-6-luna: {input_per_mtok: 0.10, output_per_mtok: 0.50}
     gpt-6.2-sol: {input_per_mtok: 2.00, output_per_mtok: 10.00}
+    grok-4.3: {input_per_mtok: 1.25, output_per_mtok: 2.50}   # xAI, for the search sweep
 models:
   scorer: ${SCORER_MODEL}
   writer: ${WRITER_MODEL}
   sweep: ${XAI_MODEL}
+sweep:                     # search lane, xAI x_search (section 7.2)
+  handles_per_call: 10
+  discovery_per_day: 1       # discovery sweeps per local day; each fetches many posts
+  max_turns: 2               # caps the model's search rounds per call, and so posts fetched
+  lookback_days: 1           # from_date = today minus this, UTC
 llm:                       # OpenAI Responses API
   max_tokens: 16000          # max_output_tokens per call
   scorer_effort: low         # reasoning effort; null omits it (for models without reasoning)

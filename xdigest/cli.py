@@ -14,10 +14,6 @@ from xdigest.errors import XDigestError
 from xdigest.pipeline.context import RunContext
 from xdigest.pipeline.runner import execute, last_failure
 
-# Subcommands whose logic lands in a later milestone (system overview section 11).
-LATER = {
-    "sweep": "M5",
-}
 # Optional in section 8 and needs the owner's X sign-in (OAuth 2.0 user context): not built.
 SKIPPED = {
     "seed-following": "it needs a sign-in to your own X account, which xdigest does not do. "
@@ -29,8 +25,6 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     load_dotenv()
     try:
-        if args.command in LATER:
-            return _later(args.command)
         if args.command in SKIPPED:
             print(f"Not built: `xdigest {args.command}`: {SKIPPED[args.command]}.", file=sys.stderr)
             return 2
@@ -47,6 +41,7 @@ def main(argv: list[str] | None = None) -> int:
             "accounts": commands.accounts,
             "review": commands.review,
             "miss": commands.miss,
+            "sweep": commands.sweep,
             "report-failure": _report_failure,
         }[args.command]
         return handler(args)
@@ -91,15 +86,6 @@ def _parser() -> argparse.ArgumentParser:
     )
     sub.add_parser("miss", help="Why something was missed").add_argument("url")
     return p
-
-
-def _later(command: str) -> int:
-    print(
-        f"Not built yet: `xdigest {command}` arrives in milestone {LATER[command]}. "
-        "Try `xdigest run --dry-run`.",
-        file=sys.stderr,
-    )
-    return 2
 
 
 def _init_db(args: argparse.Namespace) -> int:

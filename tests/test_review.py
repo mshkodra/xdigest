@@ -173,3 +173,34 @@ def test_review_runs_once_a_week_and_proposals_expire(ctx):
         r[0] for r in ctx.conn.execute("SELECT status FROM review_proposals ORDER BY proposal_id")
     ]
     assert statuses == ["expired", "pending"]  # re-proposed the next week
+
+
+def test_swept_author_with_a_thumbs_up_becomes_a_candidate(ctx):
+    from xdigest.pipeline.proposals import note_swept
+
+    for n in range(2):
+        rid = _run(ctx, iso(ctx.now))
+        ctx.conn.execute(
+            "INSERT INTO posts (post_id, author_id, author_handle, created_at, text, lane, "
+            "run_id, fetched_at) VALUES (?, 'h:sweepy', 'sweepy', ?, 'x', 'grok', ?, ?)",
+            (f"95{n}", iso(ctx.now), rid, iso(ctx.now)),
+        )
+    assert note_swept(ctx) == 0  # no 👍 yet
+    sid = ctx.conn.execute(
+        "INSERT INTO stories (story_key, first_seen_at, last_seen_at) VALUES ('s', 't', 't')"
+    ).lastrowid
+    ctx.conn.execute("INSERT INTO story_posts VALUES (?, '950')", (sid,))
+    did = ctx.conn.execute(
+        "INSERT INTO digests (run_id, sent_at, header_message_id, posts_read, "
+        "posts_filtered) VALUES (?, ?, '1', 0, 0)",
+        (_run(ctx, iso(ctx.now)), iso(ctx.now)),
+    ).lastrowid
+    iid = ctx.conn.execute(
+        "INSERT INTO digest_items (digest_id, story_id, section, rank, score, "
+        "body) VALUES (?, ?, 'medium', 1, 7, 'b')",
+        (did, sid),
+    ).lastrowid
+    ctx.conn.execute("INSERT INTO feedback (item_id, value, created_at) VALUES (?, 1, 't')", (iid,))
+    assert note_swept(ctx) == 1
+    (p,) = choose(ctx)
+    assert p.decision == "Add @sweepy?" and "discovery sweeps" in p.evidence
