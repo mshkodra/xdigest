@@ -7,7 +7,7 @@ name = "xdigest"
 version = "0.0.0"
 description = "Twice-daily AI, software engineering and ML digest from X, posted to Discord."
 requires-python = ">=3.12"
-dependencies = ["pyyaml>=6", "jsonschema>=4", "anthropic>=2.24"]
+dependencies = ["pyyaml>=6", "jsonschema>=4", "openai>=3.74"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]

@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from xdigest.config import require_env
+from xdigest.errors import ConfigError
 from xdigest.llm.base import LLMClient
 from xdigest.llm.fake import FakeLLM
 from xdigest.notify.base import Notifier
@@ -65,6 +66,7 @@ def real(*, deliver: bool, settings=None) -> Services:
 
         if settings is None:
             raise AssertionError("services.real needs settings to build the LLM client")
+        require_prices(settings)
         return ProviderLLMClient(require_env("LLM_API_KEY"), settings.llm)
 
     def discord():
@@ -86,3 +88,18 @@ def real(*, deliver: bool, settings=None) -> Services:
 
 def real_notifier() -> Notifier:
     return real(deliver=True).notifier
+
+
+def require_prices(settings) -> None:
+    """Without a price the ledger would record 0 USD and the budget guard would be blind."""
+    for role, model in (
+        ("SCORER_MODEL", settings.models.scorer),
+        ("WRITER_MODEL", settings.models.writer),
+    ):
+        if model and model not in settings.prices.llm:
+            raise ConfigError(
+                f"prices.llm.{model}",
+                f"is missing ({role})",
+                "add its input_per_mtok and output_per_mtok from OpenAI's pricing page to "
+                "config.yaml",
+            )

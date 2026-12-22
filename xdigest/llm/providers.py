@@ -1,8 +1,8 @@
-"""Anthropic Messages API client returning JSON constrained by a schema (structured outputs).
+"""OpenAI Responses API client returning JSON constrained by a schema (structured outputs).
 
 The pipeline still validates every result against the full schema; this module sends a strict
-copy, since structured outputs need `additionalProperties: false`, every property required, and
-no numeric or length bounds.
+copy, since strict mode needs `additionalProperties: false`, every property required, a type on
+every enum, and no numeric or length bounds.
 """
 
 from __future__ import annotations
@@ -10,13 +10,12 @@ from __future__ import annotations
 import json
 from typing import Any
 
-import anthropic
+import openai
 
 from xdigest.config import LlmOptions
 from xdigest.errors import XDigestError
 from xdigest.models import Usage
 
-FALLBACK_BETA = "server-side-fallback-2026-07-01"
 _UNSUPPORTED = {"title", "minimum", "maximum", "minLength", "maxLength", "pattern"}
 
 
@@ -25,96 +24,101 @@ class LLMError(XDigestError):
 
 
 class LLMRefusal(LLMError):
-    def __init__(self, category: str | None):
+    def __init__(self, detail: str | None):
         super().__init__(
-            f"the model declined the request ({category or 'no category'})",
+            f"the model declined the request ({detail or 'no reason given'})",
             "nothing; the affected posts or items fall back automatically",
         )
 
 
 class ProviderLLMClient:
     def __init__(self, api_key: str, options: LlmOptions, client: Any = None):
-        self._client = client or anthropic.Anthropic(api_key=api_key)
+        self._client = client or openai.OpenAI(api_key=api_key)
         self._options = options
 
     def complete_json(
         self, *, model: str, system: str, user: str, schema: dict
     ) -> tuple[dict, Usage]:
-        effort = (
-            self._options.writer_effort
-            if schema.get("title") == "writer"
-            else (self._options.scorer_effort)
-        )
-        request = {
+        task = schema.get("title", "output")
+        effort = self._options.writer_effort if task == "writer" else self._options.scorer_effort
+        request: dict = {
             "model": model,
-            "max_tokens": self._options.max_tokens,
-            "system": [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
-            "messages": [{"role": "user", "content": user}],
-            "output_config": {
-                "effort": effort,
-                "format": {"type": "json_schema", "schema": strict_schema(schema)},
+            "instructions": system,
+            "input": user,
+            "max_output_tokens": self._options.max_tokens,
+            "store": False,
+            "text": {
+                "format": {
+                    "type": "json_schema",
+                    "name": task,
+                    "strict": True,
+                    "schema": strict_schema(schema),
+                }
             },
         }
+        if effort:
+            request["reasoning"] = {"effort": effort}
         try:
-            if model in self._options.fallbacks_for:
-                response = self._client.beta.messages.create(
-                    betas=[FALLBACK_BETA], fallbacks="default", **request
-                )
-            else:
-                response = self._client.messages.create(**request)
-        except anthropic.AuthenticationError as e:
+            response = self._client.responses.create(**request)
+        except openai.AuthenticationError as e:
             raise LLMError(
-                "the LLM API rejected LLM_API_KEY (401)",
-                "create a new key in the Claude Console and update LLM_API_KEY",
+                "the OpenAI API rejected LLM_API_KEY (401)",
+                "create a new key at platform.openai.com and update LLM_API_KEY",
             ) from e
-        except anthropic.NotFoundError as e:
+        except openai.NotFoundError as e:
             raise LLMError(
-                f"the LLM API does not know model {model!r} (404)",
-                "set SCORER_MODEL and WRITER_MODEL to current model ids",
+                f"the OpenAI API does not know model {model!r} (404)",
+                "set SCORER_MODEL and WRITER_MODEL to current OpenAI model ids",
             ) from e
-        except anthropic.RateLimitError as e:
+        except openai.RateLimitError as e:
             raise LLMError(
-                "the LLM API is still rate limited after retries (429)", "re-run the job later"
+                "the OpenAI API is rate limited or out of credit (429)",
+                "check billing at platform.openai.com, then re-run",
             ) from e
-        except anthropic.APIStatusError as e:
+        except openai.BadRequestError as e:
             raise LLMError(
-                f"the LLM API returned {e.status_code}: {e.message}", "re-run the job later"
+                f"the OpenAI API rejected the request (400: {e.message})",
+                "check llm.scorer_effort and llm.writer_effort suit the model",
             ) from e
-        except anthropic.APIConnectionError as e:
-            raise LLMError("could not reach the LLM API", "re-run the job later") from e
+        except openai.APIStatusError as e:
+            raise LLMError(
+                f"the OpenAI API returned {e.status_code}: {e.message}", "re-run the job later"
+            ) from e
+        except openai.APIConnectionError as e:
+            raise LLMError("could not reach the OpenAI API", "re-run the job later") from e
         return _parse(response)
 
 
 def _parse(response: Any) -> tuple[dict, Usage]:
     u = response.usage
-    usage = Usage(
-        input_tokens=(u.input_tokens or 0)
-        + (getattr(u, "cache_read_input_tokens", 0) or 0)
-        + (getattr(u, "cache_creation_input_tokens", 0) or 0),
-        output_tokens=u.output_tokens or 0,
-    )
-    if response.stop_reason == "refusal":
-        details = getattr(response, "stop_details", None)
-        raise LLMRefusal(getattr(details, "category", None))
-    if response.stop_reason == "max_tokens":
+    usage = Usage(input_tokens=u.input_tokens or 0, output_tokens=u.output_tokens or 0)
+    for item in response.output or []:
+        for part in getattr(item, "content", None) or []:
+            if part.type == "refusal":
+                raise LLMRefusal(part.refusal)
+    if response.status == "incomplete":
+        reason = getattr(response.incomplete_details, "reason", None)
+        if reason == "content_filter":
+            raise LLMRefusal("content filter")
         raise LLMError(
-            "the LLM response hit max_tokens before finishing",
+            f"the LLM response stopped early ({reason})",
             "raise llm.max_tokens in config.yaml or lower score.batch_size",
         )
-    text = next((b.text for b in response.content if b.type == "text"), "")
     try:
-        return json.loads(text), usage
+        return json.loads(response.output_text), usage
     except ValueError as e:
         raise LLMError("the LLM response was not valid JSON", "re-run the job") from e
 
 
 def strict_schema(schema: Any) -> Any:
-    """A structured-outputs copy: bounds removed, objects closed, every property required."""
+    """A strict-mode copy: bounds removed, objects closed, every property required."""
     if isinstance(schema, list):
         return [strict_schema(s) for s in schema]
     if not isinstance(schema, dict):
         return schema
     out = {k: strict_schema(v) for k, v in schema.items() if k not in _UNSUPPORTED}
+    if "enum" in out and "type" not in out:
+        out["type"] = "string"
     if out.get("type") == "object" and "properties" in out:
         out["additionalProperties"] = False
         out["required"] = list(out["properties"])

@@ -119,9 +119,8 @@ class Models:
 @dataclass
 class LlmOptions:
     max_tokens: int
-    scorer_effort: str
-    writer_effort: str
-    fallbacks_for: list[str]  # models that get server-side refusal fallbacks
+    scorer_effort: str | None  # reasoning effort; null for models without reasoning
+    writer_effort: str | None
 
 
 @dataclass

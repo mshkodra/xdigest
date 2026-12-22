@@ -6,7 +6,8 @@ import os
 import re
 from dataclasses import fields
 from pathlib import Path
-from typing import Any, get_args, get_origin, get_type_hints
+from types import UnionType
+from typing import Any, Union, get_args, get_origin, get_type_hints
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
@@ -111,6 +112,11 @@ def _coerce(hint: Any, value: Any, key: str) -> Any:
     if isinstance(hint, type) and hasattr(hint, "__dataclass_fields__"):
         return _build(hint, value, key)
     origin = get_origin(hint)
+    if origin in (Union, UnionType) and type(None) in get_args(hint):
+        if value is None:
+            return None
+        (inner,) = [a for a in get_args(hint) if a is not type(None)]
+        return _coerce(inner, value, key)
     if hint is bool:
         if isinstance(value, bool):
             return value
