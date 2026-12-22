@@ -16,11 +16,12 @@ from xdigest.pipeline.runner import execute, last_failure
 
 # Subcommands whose logic lands in a later milestone (system overview section 11).
 LATER = {
-    "seed-following": "M4",
-    "review": "M4",
-    "accounts": "M4",
-    "miss": "M4",
     "sweep": "M5",
+}
+# Optional in section 8 and needs the owner's X sign-in (OAuth 2.0 user context): not built.
+SKIPPED = {
+    "seed-following": "it needs a sign-in to your own X account, which xdigest does not do. "
+    "Put the handles you want in handles.txt and run `xdigest resolve-handles handles.txt`",
 }
 
 
@@ -30,6 +31,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command in LATER:
             return _later(args.command)
+        if args.command in SKIPPED:
+            print(f"Not built: `xdigest {args.command}`: {SKIPPED[args.command]}.", file=sys.stderr)
+            return 2
         handler = {
             "init-db": _init_db,
             "run": _run,
@@ -40,6 +44,9 @@ def main(argv: list[str] | None = None) -> int:
             "digest": commands.digest,
             "inbox": commands.inbox,
             "discord-check": commands.discord_check,
+            "accounts": commands.accounts,
+            "review": commands.review,
+            "miss": commands.miss,
             "report-failure": _report_failure,
         }[args.command]
         return handler(args)

@@ -11,10 +11,12 @@ from xdigest import spend as spend_report
 from xdigest.config import load_settings
 from xdigest.db import connect, db_path, migrate
 from xdigest.errors import ConfigError
+from xdigest.list_stats import stats
 from xdigest.notify.fake import PrintNotifier
-from xdigest.pipeline import budget, cluster, deliver, threads, write
+from xdigest.pipeline import budget, cluster, deliver, misses, threads, write
 from xdigest.pipeline import fetch as fetch_step
 from xdigest.pipeline import inbox as inbox_step
+from xdigest.pipeline import review as review_step
 from xdigest.pipeline import score as score_step
 from xdigest.pipeline.context import RunContext
 from xdigest.pipeline.runner import execute
@@ -157,4 +159,61 @@ def discord_check(args: argparse.Namespace) -> int:
     )
     notifier.drain_updates(since_message_id=None, watch_message_ids=[mid])
     print(f"Discord check passed: posted message {mid}, added a reaction, read the channel.")
+    return 0
+
+
+def accounts(args: argparse.Namespace) -> int:
+    """Accounts by tier with their 30-day numbers."""
+    conn = open_db()
+    try:
+        rows = stats(conn, datetime.now(UTC))
+    finally:
+        conn.close()
+    active = sum(r.tier in ("core", "probation") for r in rows)
+    print(f"{active} active accounts, {len(rows)} in all. Numbers are for the last 30 days.")
+    print(
+        f"{'handle':<17}{'tier':<11}{'posts':>6}{'USD':>8}{'items':>7}{'👍':>4}{'👎':>4}"
+        f"{'USD/useful':>12}"
+    )
+    for r in rows:
+        print(
+            f"@{r.handle:<16}{r.tier:<11}{r.posts_fetched:>6}{r.cost_usd:>8.2f}"
+            f"{r.digest_items:>7}{r.thumbs_up:>4}{r.thumbs_down:>4}"
+            f"{f'{r.cost_per_useful:.2f}' if r.useful else '–':>12}"
+        )
+    return 0
+
+
+def review(args: argparse.Namespace) -> int:
+    """Post this week's list proposals now, with ✅ and ❌ to tap."""
+    settings = load_settings()
+    conn = open_db()
+    ctx = RunContext(
+        conn, settings, services.real(deliver=True, settings=settings), datetime.now(UTC)
+    )
+    try:
+        execute(ctx, [("review", lambda c: review_step.run(c, force=True))], kind="review")
+    finally:
+        conn.close()
+    n = ctx.stats.get("proposals_posted", 0)
+    print(
+        f"Review posted: {n} proposal{'s' if n != 1 else ''}. "
+        f"{ctx.stats.get('proposals_expired', 0)} expired."
+    )
+    return 0
+
+
+def miss(args: argparse.Namespace) -> int:
+    """Why a post or link was not in a digest. The same check as `!missed` in Discord."""
+    settings = load_settings()
+    conn = open_db()
+    ctx = RunContext(
+        conn, settings, services.real(deliver=False, settings=settings), datetime.now(UTC)
+    )
+    try:
+        result, body = misses.diagnose(ctx, args.url)
+        conn.commit()
+    finally:
+        conn.close()
+    print("\n".join([result, *body]))
     return 0

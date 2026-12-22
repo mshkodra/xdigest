@@ -44,6 +44,11 @@ def test_later_commands_say_which_milestone(command, capsys):
     assert f"arrives in milestone {LATER[command]}" in capsys.readouterr().err
 
 
+def test_seed_following_says_what_to_do_instead(capsys):
+    assert main(["seed-following", "--out", "f.csv"]) == 2
+    assert "resolve-handles handles.txt" in capsys.readouterr().err
+
+
 def test_real_run_on_empty_list_fails_with_cause_and_fix(capsys):
     assert main(["run", "--no-deliver"]) == 1
     err = capsys.readouterr().err

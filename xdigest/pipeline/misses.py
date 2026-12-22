@@ -32,7 +32,7 @@ def diagnose(ctx: RunContext, url: str) -> tuple[str, list[str]]:
 
 def _for_post(ctx: RunContext, post_id: str):
     row = ctx.conn.execute(
-        "SELECT p.post_id, p.author_id, p.conversation_id, p.created_at, a.handle, a.tier "
+        "SELECT p.post_id, p.author_id, p.conversation_id, p.fetched_at, a.handle, a.tier "
         "FROM posts p LEFT JOIN accounts a ON a.user_id = p.author_id WHERE p.post_id = ?",
         (post_id,),
     ).fetchone()
@@ -60,6 +60,16 @@ def _for_post(ctx: RunContext, post_id: str):
     sent = _delivered(ctx, key)
     if sent:
         return (None, post_id, f"Not missed: it was in the {sent} digest.", [])
+    after = ctx.conn.execute(
+        "SELECT COUNT(*) FROM digests WHERE sent_at >= ?", (row["fetched_at"],)
+    ).fetchone()[0]
+    if not after:
+        return (
+            None,
+            post_id,
+            f"Not missed yet: it scored {rel:g} and no digest has been posted since it was read.",
+            ["It is eligible for the next one."],
+        )
     return (
         "cut_by_cap",
         post_id,

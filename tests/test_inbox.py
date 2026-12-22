@@ -176,6 +176,14 @@ def test_missed(ctx, server, live, url, diagnosis, starts):
     assert ctx.conn.execute("SELECT diagnosis FROM misses").fetchone()[0] == diagnosis
 
 
+def test_missed_post_with_no_digest_since_it_was_read(ctx, server, live):
+    ctx.conn.execute("DELETE FROM digest_items")
+    ctx.conn.execute("DELETE FROM digests")
+    server.owner_says("!missed https://x.com/ada_ml/status/9002")
+    _again(ctx)
+    assert _replies(server)[-1].startswith("Not missed yet: it scored 9 and no digest has been")
+
+
 def test_missed_post_that_was_delivered(ctx, server, live):
     server.owner_says("!missed https://x.com/ada_ml/status/9002")
     _again(ctx)

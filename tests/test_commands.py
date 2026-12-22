@@ -102,3 +102,16 @@ def test_discord_check_posts_reacts_and_reads(monkeypatch, capsys):
     assert capsys.readouterr().out.startswith("Discord check passed")
     (msg,) = server.messages.values()
     assert msg["reactions"][0]["emoji"]["name"] == "✅"
+
+
+def test_accounts_and_miss_commands(fake_x, tmp_path, capsys):
+    f = tmp_path / "handles.txt"
+    f.write_text("ada_ml\nkernel_kat\n")
+    main(["resolve-handles", str(f)])
+    capsys.readouterr()
+    assert main(["accounts"]) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert out[0] == "2 active accounts, 2 in all. Numbers are for the last 30 days."
+    assert out[2].startswith("@ada_ml") and "core" in out[2]
+    assert main(["miss", "https://nowhere.example/x"]) == 0
+    assert capsys.readouterr().out.startswith("Missed because no post from your accounts")
