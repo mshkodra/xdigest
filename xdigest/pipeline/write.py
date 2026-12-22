@@ -1,7 +1,9 @@
 """Produce item texts with the writer model (section 7.6).
 
-Important stories get one call each; Medium and Low are batched. M2 adds the prompt, the
-sentence ceilings and merges.
+Important stories get one call each, so each gets its full source; Medium and Low are batched.
+Every item is checked (`write_checks`): numbers must come from the posts, bodies must fit their
+sentence ceiling, links must be the story's own. A failing item is retried once with the
+problems listed; if it fails again it is built from the lead post alone.
 """
 
 from __future__ import annotations
@@ -10,11 +12,14 @@ import json
 
 import jsonschema
 
-from xdigest.errors import ConfigError, StepError
+from xdigest.errors import ConfigError
+from xdigest.llm.providers import LLMRefusal
 from xdigest.models import WrittenItem
 from xdigest.pipeline.context import RunContext, SelectedStory, post_url, read_text
+from xdigest.pipeline.write_checks import fallback, problems
 
 TYPES = ["paper", "release", "repo", "post"]
+SECTION_RANK = {"important": 0, "medium": 1, "low": 2}
 
 SCHEMA = {
     "title": "writer",
@@ -33,7 +38,6 @@ SCHEMA = {
                     "body": {"type": "string", "minLength": 1},
                     "link": {"type": "string", "pattern": "^https?://"},
                     "why_it_matters": {"type": ["string", "null"]},
-                    "thread_link": {"type": ["string", "null"]},
                     "merge_with": {"type": ["integer", "null"]},
                 },
             },
@@ -43,8 +47,9 @@ SCHEMA = {
 
 
 def run(ctx: RunContext) -> None:
+    ctx.written = []
+    ctx.stats.update(writer_retries=0, writer_fallbacks=0, merges=0)
     if not ctx.selected:
-        ctx.written = []
         return
     model = ctx.settings.models.writer
     if not model:
@@ -54,66 +59,123 @@ def run(ctx: RunContext) -> None:
             "add WRITER_MODEL as a repository secret, or to .env for local runs",
         )
     system = read_text("prompts/writer.md")
+    stories = {s.story_id: _story_payload(ctx, s) for s in ctx.selected}
     important = [s for s in ctx.selected if s.section == "important"]
     rest = [s for s in ctx.selected if s.section != "important"]
-    batches = [[s] for s in important] + ([rest] if rest else [])
+    size = ctx.settings.digest.writer_batch_size
+    batches = [[s] for s in important] + [rest[i : i + size] for i in range(0, len(rest), size)]
 
-    written: dict[int, dict] = {}
+    results: dict[int, dict] = {}
     for batch in batches:
-        payload = {"stories": [_story_payload(ctx, s) for s in batch]}
+        results.update(_call(ctx, model, system, [stories[s.story_id] for s in batch]))
+
+    for s in ctx.selected:
+        story, ceiling = stories[s.story_id], max_sentences(ctx, s.section)
+        item = results.get(s.story_id)
+        issues = ["no item was returned"] if item is None else problems(item, story, ceiling)
+        if not issues:
+            continue
+        ctx.stats["writer_retries"] += 1
+        note = "Second attempt. Fix these problems: " + "; ".join(issues) + "."
+        item = _call(ctx, model, system, [story], note).get(s.story_id)
+        if item is None or problems(item, story, ceiling):
+            item = fallback(story, ceiling)
+            ctx.stats["writer_fallbacks"] += 1
+        results[s.story_id] = item
+
+    _apply_merges(ctx, results)
+    ctx.written = [_written(s, results[s.story_id]) for s in ctx.selected]
+
+
+def max_sentences(ctx: RunContext, section: str) -> int:
+    d = ctx.settings.digest
+    return {"important": d.important_max_sentences, "medium": d.medium_max_sentences}.get(
+        section, 1
+    )
+
+
+def _call(ctx: RunContext, model: str, system: str, stories: list[dict], note: str = "") -> dict:
+    """One writer call. Refused or malformed output counts as no items, so they are retried."""
+    payload: dict = {"stories": stories}
+    if note:
+        payload["note"] = note
+    try:
         out, usage = ctx.services.llm.complete_json(
             model=model, system=system, user=json.dumps(payload), schema=SCHEMA
         )
-        ctx.spend_llm(model, usage)
-        try:
-            jsonschema.validate(out, SCHEMA)
-        except jsonschema.ValidationError as e:
-            raise StepError(
-                "write",
-                f"writer output did not match its schema ({e.message})",
-                "check that WRITER_MODEL returns JSON, then re-run",
-            ) from e
-        written.update({item["story_id"]: item for item in out["items"]})
+    except LLMRefusal:
+        return {}
+    ctx.spend_llm(model, usage)
+    try:
+        jsonschema.validate(out, SCHEMA)
+    except jsonschema.ValidationError:
+        return {}
+    wanted = {s["story_id"] for s in stories}
+    return {i["story_id"]: i for i in out["items"] if i["story_id"] in wanted}
 
-    items = []
-    for s in ctx.selected:
-        w = written.get(s.story_id)
-        if w is None:
-            raise StepError(
-                "write",
-                f"writer returned no item for story {s.story_key}",
-                "re-run; if it repeats, check the writer prompt",
-            )
-        items.append(
-            WrittenItem(
-                story_id=s.story_id,
-                section=s.section,
-                title=w["title"],
-                type=w["type"],
-                body=w["body"],
-                link=w["link"],
-                score=s.score,
-                why_it_matters=w.get("why_it_matters") if s.section == "important" else None,
-                thread_link=w.get("thread_link") if s.section == "important" else None,
-                n_accounts=s.n_accounts,
-                outside_list=s.outside_list,
-            )
+
+def _apply_merges(ctx: RunContext, results: dict[int, dict]) -> None:
+    """Fold a story into the one the writer named, in `story_posts` and in post story keys."""
+    by_id = {s.story_id: s for s in ctx.selected}
+    for source_id, item in list(results.items()):
+        target_id = item.get("merge_with")
+        source, target = by_id.get(source_id), by_id.get(target_id)
+        if source is None or target is None or source is target:
+            continue
+        marks = ",".join("?" * len(source.post_ids))
+        ctx.conn.executemany(
+            "INSERT OR IGNORE INTO story_posts (story_id, post_id) VALUES (?, ?)",
+            [(target_id, pid) for pid in source.post_ids],
         )
-    ctx.written = items
+        ctx.conn.execute("DELETE FROM story_posts WHERE story_id = ?", (source_id,))
+        ctx.conn.execute(
+            f"UPDATE scores SET story_key = ? WHERE post_id IN ({marks})",
+            [target.story_key, *source.post_ids],
+        )
+        if SECTION_RANK[source.section] < SECTION_RANK[target.section]:
+            target.section = source.section
+        target.score = max(target.score, source.score)
+        target.post_ids = sorted(set(target.post_ids) | set(source.post_ids), key=int)
+        target.n_accounts = max(target.n_accounts, source.n_accounts)
+        target.outside_list = target.outside_list and source.outside_list
+        del by_id[source_id]
+        ctx.stats["merges"] += 1
+    ctx.conn.commit()
+    ctx.selected = [s for s in ctx.selected if s.story_id in by_id]
+
+
+def _written(s: SelectedStory, w: dict) -> WrittenItem:
+    important = s.section == "important"
+    return WrittenItem(
+        story_id=s.story_id,
+        section=s.section,
+        title=w["title"],
+        type=w["type"],
+        body=w["body"],
+        link=w["link"],
+        score=s.score,
+        why_it_matters=w.get("why_it_matters") if important else None,
+        thread_link=s.thread_link if important else None,
+        n_accounts=s.n_accounts,
+        outside_list=s.outside_list,
+    )
 
 
 def _story_payload(ctx: RunContext, story: SelectedStory) -> dict:
+    """Posts lead first: highest relevance, then earliest. Thread posts follow in order."""
     marks = ",".join("?" * len(story.post_ids))
     rows = ctx.conn.execute(
         f"SELECT p.post_id, p.text, p.urls, a.handle FROM posts p "
-        f"JOIN accounts a ON a.user_id = p.author_id WHERE p.post_id IN ({marks}) "
-        f"ORDER BY p.post_id",
+        f"JOIN accounts a ON a.user_id = p.author_id "
+        f"LEFT JOIN scores s ON s.post_id = p.post_id WHERE p.post_id IN ({marks}) "
+        f"ORDER BY s.relevance IS NULL, s.relevance DESC, p.created_at, p.post_id",
         story.post_ids,
     ).fetchall()
     return {
         "story_id": story.story_id,
         "story_key": story.story_key,
         "section": story.section,
+        "max_sentences": max_sentences(ctx, story.section),
         "primary_url": story.primary_url,
         "posts": [
             {

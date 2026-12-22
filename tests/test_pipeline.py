@@ -2,7 +2,6 @@ from datetime import timedelta
 
 import pytest
 
-from xdigest import fixtures
 from xdigest.errors import StepError
 from xdigest.llm.fake import FakeLLM
 from xdigest.pipeline import fetch, score
@@ -83,15 +82,6 @@ def test_zero_stories_posts_nothing_above_the_bar(ctx, notifier, monkeypatch):
     execute(ctx)
     texts = [m.text for _, m in notifier.sent]
     assert texts[1] == "Nothing above the bar." and texts[-1].startswith("End of digest.")
-
-
-def test_writer_numbers_appear_in_source_posts():
-    posts = " ".join(p["text"] for p in fixtures.load("posts.json"))
-    import re
-
-    for item in fixtures.load("llm_writer.json").values():
-        for number in re.findall(r"\d+(?:\.\d+)?", item["body"] + item.get("why_it_matters", "")):
-            assert number in posts, f"{number} in {item['title']!r} is not in any source post"
 
 
 def test_missing_secret_fails_the_step_that_needs_it(ctx):

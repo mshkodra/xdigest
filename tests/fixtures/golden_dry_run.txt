@@ -2,7 +2,7 @@ Digest · Fri 17:00 · 2 important, 2 medium, 2 low
 
 **SparseRoute: learned sparse attention at 128k tokens** · paper · 3 of your accounts
 SparseRoute sends each query to 64 key blocks picked by a learned router, cutting attention FLOPs 3.1x at 128k tokens. The authors report a 0.4-point LongBench drop against dense attention on a 7B model. Results above 7B are not shown and there is no independent replication yet.
-Why it matters: If it holds at larger scale, long-context attention gets about 3x cheaper.
+Why it matters: If it holds at larger scale, attention at 128k tokens costs 3.1x fewer FLOPs.
 https://arxiv.org/abs/2612.04512 · https://x.com/ada_ml/status/9002
 👍 👎
 

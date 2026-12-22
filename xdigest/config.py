@@ -33,6 +33,7 @@ class DigestCfg:
     low_max: int
     important_max_sentences: int
     medium_max_sentences: int
+    writer_batch_size: int
 
 
 @dataclass

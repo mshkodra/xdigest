@@ -9,6 +9,7 @@ digest:
   low_max: 15                  # Important and Medium are never capped
   important_max_sentences: 4
   medium_max_sentences: 2
+  writer_batch_size: 20        # Medium and Low stories per writer call
 discord:
   silent_items: true
   feedback_window_days: 7
