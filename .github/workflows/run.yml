@@ -4,12 +4,20 @@ name: run
 # GitHub cron is UTC and ignores daylight saving: in summer, shift every hour below by -1.
 # GitHub drops and delays scheduled jobs, so each slot is attempted every 20 minutes for four
 # hours; `xdigest due` lets the first attempt run and the rest skip (schedule.catch_up_hours).
-# Off the hour on purpose: jobs at :00 are the most often dropped. A manual run always runs.
+# Off the hour on purpose: jobs at :00 are the most often dropped. GitHub's own schedule
+# runs hours late, so an outside cron (cron-job.org) calls workflow_dispatch with
+# scheduled=true at the slot times; the schedule below is only a fallback. A manual run
+# from the Actions tab always runs.
 on:
   schedule:
     - cron: "7,27,47 15-18 * * *"
     - cron: "7,27,47 1-4 * * *"
   workflow_dispatch:
+    inputs:
+      scheduled:
+        description: "Started by the outside cron: run only if a digest is due"
+        type: boolean
+        default: false
 
 concurrency:
   group: xdigest-state
@@ -43,7 +51,7 @@ jobs:
         run: scripts/state.sh pull
       - name: Check a digest is due
         id: due
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || inputs.scheduled
         run: |
           set +e
           xdigest due
